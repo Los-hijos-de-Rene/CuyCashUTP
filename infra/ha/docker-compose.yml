@@ -1,0 +1,119 @@
+# Laboratorio de alta disponibilidad de CuyCash (escenarios HA-1 y HA-2).
+#
+# Producción corre en UNA instancia del plan gratuito de Render; este
+# laboratorio levanta la MISMA imagen de la API con la topología que tendría
+# con HA, para medir qué pasa cuando algo cae:
+#
+#   k6 ──▶ nginx (balanceador, :8080) ──▶ api1 · api2 · api3
+#                                            │  (asyncpg: host1,host2 + target_session_attrs=primary)
+#                                            ▼
+#                     pg-primario ══ replicación SÍNCRONA ══▶ pg-replica
+#                            ▲                                   ▲
+#                            └──────────── vigilante ────────────┘
+#                     (si el primario no responde 3 s seguidos, promueve la réplica)
+#
+# Uso: infra/ha/simulacro.sh (o `docker compose up -d --build --wait`).
+name: cuycash-ha
+
+x-api: &api
+  build: ../../services/api
+  image: cuycash-api:ha
+  environment:
+    # Los dos nodos; asyncpg se queda con el que sea primario. Tras la
+    # conmutación, las conexiones nuevas van solas a la réplica promovida.
+    DATABASE_URL: "postgresql://cuycash:cuycash@/cuycash?host=pg-primario:5432&host=pg-replica:5432&target_session_attrs=primary"
+    DB_POOL_TIMEOUT: "5"
+    METRICS_TOKEN: solo-laboratorio-metricas-0123456789
+    PORT: "8001"
+  depends_on:
+    migrar:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+    interval: 2s
+    timeout: 3s
+    retries: 15
+  deploy:
+    resources:
+      limits:
+        cpus: "${API_CPUS:-0.5}"
+        memory: 512M
+  restart: "no"
+
+services:
+  pg-primario:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: cuycash
+      POSTGRES_PASSWORD: cuycash
+      POSTGRES_DB: cuycash
+    # La replicación SÍNCRONA (un COMMIT no vuelve hasta que la réplica lo
+    # tiene, RPO = 0) la enciende el vigilante cuando la réplica ya está
+    # arriba: puesta aquí, el initdb de la imagen esperaría para siempre a una
+    # réplica que aún no existe.
+    command: postgres -c wal_level=replica -c max_wal_senders=5 -c hot_standby=on
+    volumes:
+      - ./replicacion.sh:/docker-entrypoint-initdb.d/10-replicacion.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cuycash -d cuycash"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  pg-replica:
+    image: postgres:18
+    user: postgres
+    environment:
+      PGDATA: /var/lib/postgresql/replica
+      PGPASSWORD: cuycash
+    entrypoint: ["sh", "/replica.sh"]
+    volumes:
+      - ./replica.sh:/replica.sh:ro
+    depends_on:
+      pg-primario:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cuycash -d cuycash"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  vigilante:
+    image: postgres:18
+    environment:
+      PGPASSWORD: cuycash
+    entrypoint: ["sh", "/vigilante.sh"]
+    volumes:
+      - ./vigilante.sh:/vigilante.sh:ro
+    depends_on:
+      pg-replica:
+        condition: service_healthy
+
+  migrar:
+    image: cuycash-api:ha
+    build: ../../services/api
+    environment:
+      DATABASE_URL: "postgresql://cuycash:cuycash@/cuycash?host=pg-primario:5432&host=pg-replica:5432&target_session_attrs=primary"
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      pg-replica:
+        condition: service_healthy
+
+  api1: *api
+  api2: *api
+  api3: *api
+
+  lb:
+    image: nginx:1.27-alpine
+    ports: ["8080:8080"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api1: { condition: service_healthy }
+      api2: { condition: service_healthy }
+      api3: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 15

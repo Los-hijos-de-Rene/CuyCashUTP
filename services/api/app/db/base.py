@@ -45,7 +45,18 @@ def _engine_config(url: str) -> tuple:
     limpia = urlunsplit(parts._replace(query=urlencode(conservados)))
 
     exige_tls = descartados.get("sslmode", "") not in ("", "disable", "allow")
-    return limpia, {"ssl": True} if exige_tls else {}
+    connect_args = {"ssl": True} if exige_tls else {}
+
+    # Varios hosts (`?host=pg1:5432&host=pg2:5432`) + `target_session_attrs`:
+    # asyncpg prueba los hosts en orden y se queda con el que cumpla el
+    # atributo. Con `primary` la API sigue sola al primario tras una
+    # conmutación (laboratorio de HA, infra/ha). Se traduce en vez de
+    # descartarse: perderlo haría que la API escriba en una réplica de solo
+    # lectura después del failover.
+    atributo = descartados.get("target_session_attrs")
+    if atributo:
+        connect_args["target_session_attrs"] = atributo
+    return limpia, connect_args
 
 
 _url, _connect_args = _engine_config(settings.DATABASE_URL)

@@ -1,0 +1,38 @@
+# Simulacro de alta disponibilidad (escenarios HA-1 y HA-2) en el laboratorio
+# de infra/ha: nginx + 3 réplicas de la API + Postgres primario/réplica
+# síncrona + vigilante. Con k6 en marcha se mata una réplica de la API y luego
+# el primario de Postgres; el informe (disponibilidad, tiempo de conmutación,
+# RPO e integridad del libro mayor) queda en el resumen del job y como artefacto.
+name: Simulacro de alta disponibilidad
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_cpus:
+        description: "vCPU por réplica de la API (Render Free = 0.1)"
+        default: "0.5"
+
+permissions:
+  contents: read
+
+jobs:
+  simulacro:
+    name: HA-1 y HA-2 con carga
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: grafana/setup-k6-action@v1
+      - name: Simulacro
+        env:
+          API_CPUS: ${{ inputs.api_cpus }}
+        run: infra/ha/simulacro.sh
+      - name: Resumen
+        if: always()
+        run: cat infra/ha/resultados/informe-ha.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulacro-ha-${{ github.run_number }}
+          path: infra/ha/resultados/
+          retention-days: 90
