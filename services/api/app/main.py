@@ -24,10 +24,12 @@ from app.api.v1.routers import (
 )
 from app.core.config import settings
 from app.core.errors import ApiError
+from app.core import observabilidad
 from app.db.base import engine
 
 
-logging.basicConfig(level=logging.INFO)
+# Logs JSON (una línea por evento, con request_id). Ver core/observabilidad.py.
+observabilidad.configurar_logs()
 
 
 @asynccontextmanager
@@ -72,6 +74,11 @@ async def cabeceras_de_seguridad(
         response.headers.setdefault("Cache-Control", "no-store")
 
     return response
+
+
+# Logs por petición y /metrics. Se instala DESPUÉS de las cabeceras para quedar
+# por fuera: así la duración medida incluye a los demás middlewares.
+observabilidad.instalar(app, metrics_token=settings.METRICS_TOKEN, engine=engine)
 
 
 # CORS exclusivo para el panel administrativo configurado.

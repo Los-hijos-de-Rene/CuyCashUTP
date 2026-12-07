@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     KYC_WAKE_TIMEOUT_SECONDS: float = 60
     KYC_RETRY_DELAY_SECONDS: float = 5
 
+    # ---- Observabilidad ----
+    # Token para leer /metrics (Bearer, o Basic con el token como clave, que es
+    # lo que manda Grafana Cloud). Vacío = /metrics no existe (404).
+    METRICS_TOKEN: str = ""
+
     # ---- Herramientas de desarrollo (SOLO local) ----
     # Rutas /v1/dev/* para reiniciar la base y sembrar usuarios de prueba
     # desde el menú de desarrollo de la app. Solo existen con DEV_TOOLS=true,
