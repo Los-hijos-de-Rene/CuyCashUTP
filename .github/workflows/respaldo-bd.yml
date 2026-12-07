@@ -1,0 +1,176 @@
+# Respaldo automático de la base de producción y simulacro de restauración
+# (criterio "Alta disponibilidad y recuperación de desastres", escenario DR-1).
+#
+# Política de respaldo:
+# - Cada día a las 03:00 de Lima, `pg_dump` completo (formato custom) de Neon.
+# - Cifrado con AES-256 (gpg simétrico, clave en el secreto BACKUP_PASSPHRASE)
+#   ANTES de salir del job: el artefacto nunca guarda la base en claro.
+# - Se conserva 30 días como artefacto de GitHub Actions. Neon da además PITR
+#   de 6 h (plan Free) para pérdidas recientes: este respaldo cubre lo que pase
+#   de esa ventana o un borrado del proyecto en Neon.
+#
+# Simulacro (cada vez que se respalda): toma el respaldo recién hecho, lo
+# restaura en un Postgres 18 VACÍO, verifica que el esquema sea el de `main`,
+# que cada tabla tenga las mismas filas que el origen y que el libro mayor
+# cuadre, levanta la API sobre la base restaurada y mide el RTO.
+#
+# Secretos (environment `production`):
+#   NEON_BACKUP_URL     cadena libpq de Neon (postgresql://…?sslmode=require),
+#                       idealmente de un rol de solo lectura
+#   BACKUP_PASSPHRASE   clave del cifrado; sin ella el respaldo no se puede abrir
+name: Respaldo y simulacro de restauración
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # 03:00 en Lima (UTC-5)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo-bd
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    name: Respaldo cifrado de Neon
+    runs-on: ubuntu-24.04
+    environment: production
+    outputs:
+      momento: ${{ steps.dump.outputs.momento }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: pg_dump (formato custom) y conteo de filas del origen
+        id: dump
+        env:
+          NEON_BACKUP_URL: ${{ secrets.NEON_BACKUP_URL }}
+        run: |
+          if [ -z "$NEON_BACKUP_URL" ]; then echo "::error::Falta el secreto NEON_BACKUP_URL"; exit 1; fi
+          mkdir -p respaldo
+          momento=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          inicio=$(date +%s)
+          # pg_dump debe ser de la misma versión mayor que el servidor (18).
+          docker run --rm -v "$PWD/respaldo:/out" -v "$PWD/services/api/scripts:/sql:ro" \
+            -e URL="$NEON_BACKUP_URL" postgres:18 sh -c '
+              pg_dump --format=custom --no-owner --no-privileges --file=/out/cuycash.dump "$URL" &&
+              pg_restore --list /out/cuycash.dump > /dev/null &&
+              psql "$URL" -X -q -f /sql/conteo_filas.sql > /out/filas-origen.csv'
+          fin=$(date +%s)
+          echo "momento=$momento" >> "$GITHUB_OUTPUT"
+          {
+            echo "momento_utc=$momento"
+            echo "duracion_respaldo_s=$((fin - inicio))"
+            echo "tamano_bytes=$(stat -c %s respaldo/cuycash.dump)"
+            echo "sha256=$(sha256sum respaldo/cuycash.dump | cut -d' ' -f1)"
+          } > respaldo/metadatos.txt
+          cat respaldo/metadatos.txt
+      - name: Cifrar (AES-256) y borrar la copia en claro
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then echo "::error::Falta el secreto BACKUP_PASSPHRASE"; exit 1; fi
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o respaldo/cuycash.dump.gpg respaldo/cuycash.dump <<< "$BACKUP_PASSPHRASE"
+          shred -u respaldo/cuycash.dump
+          ls -la respaldo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-neon-${{ github.run_number }}
+          path: respaldo/
+          retention-days: 30
+
+  simulacro:
+    name: Simulacro de restauración en un Postgres vacío
+    needs: respaldo
+    runs-on: ubuntu-24.04
+    environment: production
+    services:
+      limpio:
+        image: postgres:18
+        env:
+          POSTGRES_USER: cuycash
+          POSTGRES_PASSWORD: cuycash
+          POSTGRES_DB: restaurada
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cuycash"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      URL_LIMPIA: postgresql://cuycash:cuycash@127.0.0.1:5432/restaurada
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: respaldo-neon-${{ github.run_number }}
+          path: respaldo
+      - name: "Incidente simulado: se perdió la base. Empieza el reloj del RTO"
+        run: echo "INICIO_RTO=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Descifrar y comprobar la suma SHA-256
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            -o respaldo/cuycash.dump -d respaldo/cuycash.dump.gpg <<< "$BACKUP_PASSPHRASE"
+          esperado=$(grep '^sha256=' respaldo/metadatos.txt | cut -d= -f2)
+          echo "$esperado  respaldo/cuycash.dump" | sha256sum -c -
+      - name: Restaurar en la base vacía
+        run: |
+          docker run --rm --network host -v "$PWD/respaldo:/in:ro" postgres:18 \
+            pg_restore --no-owner --no-privileges --exit-on-error --dbname="$URL_LIMPIA" /in/cuycash.dump
+      - name: Verificar esquema, filas e integridad del libro mayor
+        run: |
+          docker run --rm --network host -v "$PWD/services/api/scripts:/sql:ro" -v "$PWD/respaldo:/out" postgres:18 sh -c '
+            psql "$0" -X -q -f /sql/conteo_filas.sql > /out/filas-restaurada.csv &&
+            psql "$0" -X -q -f /sql/integridad.sql > /out/integridad.csv &&
+            psql "$0" -X -q -t -A -c "SELECT version_num FROM alembic_version" > /out/revision.txt' "$URL_LIMPIA"
+
+          pip install -q -r services/api/requirements.txt
+          esperada=$(cd services/api && python -m alembic heads 2>/dev/null | awk '{print $1}')
+          restaurada=$(cat respaldo/revision.txt)
+          echo "Revisión Alembic: restaurada=$restaurada · main=$esperada"
+          [ "$restaurada" = "$esperada" ] || echo "::warning::La base restaurada no está en la revisión de main"
+
+          if diff -u respaldo/filas-origen.csv respaldo/filas-restaurada.csv; then
+            echo "FILAS_OK=si" >> "$GITHUB_ENV"
+          else
+            echo "::error::Las filas restauradas no coinciden con el origen"; exit 1
+          fi
+          IFS=, read -r tx cuentas global < respaldo/integridad.csv
+          echo "Transacciones descuadradas=$tx · cuentas con saldo distinto=$cuentas · diferencia global=$global"
+          [ "$tx" = "0" ] && [ "$cuentas" = "0" ] && [ "$global" = "0" ] || { echo "::error::El libro mayor no cuadra"; exit 1; }
+      - name: Levantar la API sobre la base restaurada (prueba de humo)
+        run: |
+          cd services/api
+          DATABASE_URL="postgresql+asyncpg://cuycash:cuycash@127.0.0.1:5432/restaurada" \
+            python -m uvicorn app.main:app --port 8001 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8001/health/db; then echo; echo "FIN_RTO=$(date +%s)" >> "$GITHUB_ENV"; exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - name: Informe del simulacro
+        if: always()
+        run: |
+          momento=$(grep '^momento_utc=' respaldo/metadatos.txt | cut -d= -f2)
+          rpo=$(( $(date +%s) - $(date -d "$momento" +%s) ))
+          rto=$(( ${FIN_RTO:-0} - INICIO_RTO ))
+          filas=$(awk -F, '{s+=$2} END {print s}' respaldo/filas-restaurada.csv 2>/dev/null || echo "?")
+          {
+            echo "## Simulacro de restauración (DR-1)"
+            echo
+            echo "| Medida | Valor |"
+            echo "|---|---|"
+            echo "| Respaldo tomado (UTC) | $momento |"
+            echo "| Tamaño del respaldo | $(grep '^tamano_bytes=' respaldo/metadatos.txt | cut -d= -f2) bytes |"
+            echo "| Duración del respaldo | $(grep '^duracion_respaldo_s=' respaldo/metadatos.txt | cut -d= -f2) s |"
+            echo "| **RTO medido** (descifrar + restaurar + verificar + API arriba) | **${rto} s** |"
+            echo "| Antigüedad del respaldo al restaurar (RPO de este simulacro) | ${rpo} s |"
+            echo "| RPO máximo de la política (respaldo diario) | 24 h (PITR de Neon: minutos, ventana 6 h) |"
+            echo "| Filas restauradas (todas las tablas) | $filas |"
+            echo "| Filas iguales al origen | ${FILAS_OK:-no} |"
+            echo "| Integridad (descuadres · saldos distintos · diferencia global) | $(cat respaldo/integridad.csv 2>/dev/null || echo '?') |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          shred -u respaldo/cuycash.dump 2>/dev/null || true
