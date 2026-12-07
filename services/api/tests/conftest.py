@@ -30,6 +30,16 @@ def _presupuesto_de_consultas_limpio():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _circuitos_cerrados():
+    """Los circuit breakers viven en el proceso: que un test no abra el del siguiente."""
+    from app.services.circuit_breaker import BREAKERS
+
+    for breaker in BREAKERS.values():
+        breaker.reiniciar()
+    yield
+
+
 def _url_postgres_de_pruebas():
     """
     `TEST_POSTGRES_URL` si está definida, validada; si no, `None` (SQLite).

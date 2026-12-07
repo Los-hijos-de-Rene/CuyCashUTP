@@ -14,10 +14,25 @@ from app.core.config import settings
 from app.core.errors import ApiError, ErrorCode
 from app.db.base import get_session
 from app.services import kyc_tickets
+from app.services.circuit_breaker import CircuitBreaker, CircuitoAbierto, registrar
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kyc", tags=["KYC"])
+
+
+# Si el KYC no responde ni tras el período de despertar `KYC_CB_FAILURES` veces
+# seguidas, se deja de llamarlo durante `KYC_CB_OPEN_SECONDS`: la app recibe un
+# 503 al instante (con cuándo reintentar) en vez de esperar 60 s por persona.
+kyc_circuito = registrar(
+    CircuitBreaker(
+        "kyc",
+        umbral=lambda: settings.KYC_CB_FAILURES,
+        espera=lambda: settings.KYC_CB_OPEN_SECONDS,
+        # Una sonda dura como mucho el período de despertar más un margen.
+        limite_de_sonda=lambda: settings.KYC_WAKE_TIMEOUT_SECONDS + 15,
+    )
+)
 
 
 # Último golpe de calentamiento (reloj monotónico). Evita que cada registro
@@ -143,12 +158,32 @@ async def _reenviar(path: str, request: Request) -> Response:
         ),
     }
 
-    upstream = await _pedir_con_reintento(
-        request.method,
-        url,
-        headers,
-        await request.body(),
-    )
+    try:
+        kyc_circuito.permitir()
+    except CircuitoAbierto as abierto:
+        # Fallback: respuesta degradada inmediata. El resto de CuyCash (ingreso,
+        # envíos, QR) no depende del KYC y sigue atendiendo.
+        raise ApiError(
+            ErrorCode.SERVICE_UNAVAILABLE,
+            "La verificación de identidad no está disponible por ahora. "
+            "Inténtalo en unos minutos.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            extra={"retry_after_seconds": abierto.reintentar_en},
+        )
+
+    try:
+        upstream = await _pedir_con_reintento(
+            request.method,
+            url,
+            headers,
+            await request.body(),
+        )
+    except Exception:
+        # No respondió (ni tras despertar) o se cortó: cuenta como fallo.
+        kyc_circuito.fallo()
+        raise
+    # Cualquier respuesta, también un 4xx de negocio, prueba que está vivo.
+    kyc_circuito.exito()
 
     # Un 401/403 del servicio significa que nuestra API key
     # está mal configurada. El cliente no puede solucionarlo.

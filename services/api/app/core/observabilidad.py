@@ -163,6 +163,29 @@ class _PoolCollector(Collector):
             )
 
 
+class _BreakerCollector(Collector):
+    """Estado de cada circuit breaker: 0 cerrado, 1 semiabierto, 2 abierto."""
+
+    def collect(self):
+        from app.services.circuit_breaker import BREAKERS, VALOR_DE_ESTADO
+
+        estado = GaugeMetricFamily(
+            "cuycash_circuit_breaker_state",
+            "Estado del circuit breaker (0 cerrado, 1 semiabierto, 2 abierto)",
+            labels=["name"],
+        )
+        rechazadas = GaugeMetricFamily(
+            "cuycash_circuit_breaker_rejected",
+            "Llamadas rechazadas sin intentar desde que arrancó el proceso",
+            labels=["name"],
+        )
+        for nombre, breaker in BREAKERS.items():
+            estado.add_metric([nombre], VALOR_DE_ESTADO[breaker.estado])
+            rechazadas.add_metric([nombre], breaker.rechazadas)
+        yield estado
+        yield rechazadas
+
+
 class Metricas:
     """Registro propio: los tests crean apps sin chocar con el registro global."""
 
@@ -172,6 +195,7 @@ class Metricas:
         PlatformCollector(registry=self.registry)
         if engine is not None:
             self.registry.register(_PoolCollector(engine))
+        self.registry.register(_BreakerCollector())
         self.peticiones = Counter(
             "cuycash_http_requests_total",
             "Peticiones HTTP atendidas",
