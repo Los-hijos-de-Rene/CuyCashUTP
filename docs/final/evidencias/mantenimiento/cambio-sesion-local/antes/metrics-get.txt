@@ -1,0 +1,8 @@
+cuycash_http_request_duration_seconds_count{method="GET",route="/health"} 1.0
+cuycash_http_request_duration_seconds_sum{method="GET",route="/health"} 0.0010967499983962625
+cuycash_http_request_duration_seconds_count{method="GET",route="/v1/accounts"} 1643.0
+cuycash_http_request_duration_seconds_sum{method="GET",route="/v1/accounts"} 8.18548811407527
+cuycash_http_request_duration_seconds_count{method="GET",route="/v1/movements"} 1623.0
+cuycash_http_request_duration_seconds_sum{method="GET",route="/v1/movements"} 13.102113811939489
+cuycash_http_request_duration_seconds_count{method="GET",route="/v1/accounts/{cuenta_id}/movements"} 1623.0
+cuycash_http_request_duration_seconds_sum{method="GET",route="/v1/accounts/{cuenta_id}/movements"} 13.159303328080568

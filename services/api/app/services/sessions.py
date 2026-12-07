@@ -43,8 +43,19 @@ async def resolve(session: AsyncSession, token: str) -> Optional[SessionRow]:
     if expires <= utcnow():
         return None
 
-    row.expires_at = utcnow() + timedelta(seconds=settings.SESSION_TTL_SECONDS)
-    await session.flush()
+    # Deslizar el vencimiento como mucho una vez por intervalo, y GUARDARLO.
+    #
+    # Antes se hacía un UPDATE en CADA petición autenticada: bloqueo de la fila
+    # de la sesión y una tupla muerta por lectura. Y como las rutas GET no hacen
+    # commit, ese UPDATE se descartaba al cerrar la petición: trabajo perdido, y
+    # una sesión usada solo para consultar vencía igual. Ahora la gran mayoría
+    # de las peticiones no escribe nada; cuando toca renovar, se confirma aquí
+    # mismo (antes de que la ruta empiece su trabajo, así no mezcla nada suyo).
+    ahora = utcnow()
+    renovada = ahora + timedelta(seconds=settings.SESSION_TTL_SECONDS)
+    if renovada - expires >= timedelta(seconds=settings.SESSION_SLIDE_INTERVAL_SECONDS):
+        row.expires_at = renovada
+        await session.commit()
     return row
 
 
