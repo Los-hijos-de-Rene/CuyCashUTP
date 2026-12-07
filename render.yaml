@@ -50,3 +50,7 @@ services:
       # rotarla invalida TODOS los QR, también los "Mi QR" ya impresos.
       - key: QR_SIGNING_SECRET
         sync: false
+      # Token para leer /metrics (Grafana Cloud lo manda como clave de Basic
+      # auth). Sin él, /metrics responde 404. Ver docs/final/monitoreo.md.
+      - key: METRICS_TOKEN
+        sync: false
