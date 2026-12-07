@@ -1,0 +1,163 @@
+# Pruebas de rendimiento con k6 (criterio "Evaluación de rendimiento").
+#
+# Dos objetivos:
+# - laboratorio: la MISMA imagen Docker que corre en Render, limitada a lo que
+#   da el plan Free (0.1 vCPU, 512 MB), contra Postgres 18 en el runner. Es el
+#   entorno controlado para comparar ANTES y DESPUÉS de un cambio: mismo
+#   hardware, sin la red de por medio.
+# - produccion: la API desplegada en Render + Neon. Escribe en la base real
+#   (usuarios sintéticos 000020NN, envíos de S/ 1), por eso pide la aprobación
+#   del environment `production`, igual que un despliegue.
+#
+# Deja como artefacto el reporte HTML de k6 (gráficas en el tiempo), el resumen
+# JSON y, en laboratorio, el uso de CPU/memoria/red del contenedor cada 2 s, el
+# log JSON de la API y /metrics al final.
+name: Rendimiento (k6)
+
+on:
+  # En un PR que toca k6 corre la prueba de humo en el laboratorio (sin producción).
+  pull_request:
+    paths:
+      - "perf/k6/**"
+      - ".github/workflows/rendimiento.yml"
+  workflow_dispatch:
+    inputs:
+      objetivo:
+        description: "Dónde se prueba"
+        type: choice
+        options: [laboratorio, produccion]
+        default: laboratorio
+      escenario:
+        description: "humo (1 VU) · carga (sostenida) · estres (rampa hasta saturar)"
+        type: choice
+        options: [humo, carga, estres]
+        default: humo
+      vus:
+        description: "VUs de la prueba de carga"
+        default: "20"
+      vus_max:
+        description: "Tope de VUs de la prueba de estrés"
+        default: "150"
+      usuarios:
+        description: "Usuarios sintéticos (más usuarios = menos 429 del tope antienumeración)"
+        default: "20"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rendimiento-${{ inputs.objetivo || 'laboratorio' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  laboratorio:
+    name: k6 · laboratorio (${{ inputs.escenario || 'humo' }})
+    if: (inputs.objetivo || 'laboratorio') == 'laboratorio'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: cuycash
+          POSTGRES_PASSWORD: cuycash
+          POSTGRES_DB: cuycash
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cuycash"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SALIDA: ${{ github.workspace }}/resultados
+      # PIN solo de laboratorio: base efímera que muere con el job.
+      K6_PIN: "258036"
+      METRICS_TOKEN: solo-laboratorio-metricas-0123456789
+    steps:
+      - uses: actions/checkout@v5
+      - uses: grafana/setup-k6-action@v1
+      - name: Construir la imagen de la API (la misma que Render)
+        run: docker build -t cuycash-api services/api
+      - name: Migrar y levantar la API con los límites del plan Free
+        run: |
+          URL="postgresql+asyncpg://cuycash:cuycash@127.0.0.1:5432/cuycash"
+          docker run --rm --network host -e DATABASE_URL="$URL" cuycash-api python -m alembic upgrade head
+          docker run -d --name api --network host --cpus 0.1 --memory 512m \
+            -e DATABASE_URL="$URL" -e METRICS_TOKEN="$METRICS_TOKEN" -e PORT=8001 cuycash-api
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8001/health && exit 0; sleep 1; done
+          docker logs api; exit 1
+      - name: Muestrear CPU, memoria y red del contenedor cada 2 s
+        run: |
+          mkdir -p "$SALIDA"
+          echo "momento,cpu,memoria,red" > "$SALIDA/recursos.csv"
+          ( while true; do
+              docker stats --no-stream --format "$(date -u +%H:%M:%S),{{.CPUPerc}},{{.MemUsage}},{{.NetIO}}" api >> "$SALIDA/recursos.csv"
+              sleep 2
+            done ) &
+      - name: k6 ${{ inputs.escenario || 'humo' }}
+        working-directory: perf/k6
+        env:
+          BASE_URL: http://127.0.0.1:8001
+          VUS: ${{ inputs.vus || '20' }}
+          VUS_MAX: ${{ inputs.vus_max || '150' }}
+          USUARIOS: ${{ inputs.usuarios || '20' }}
+          K6_WEB_DASHBOARD: "true"
+          K6_WEB_DASHBOARD_EXPORT: ${{ github.workspace }}/resultados/${{ inputs.escenario || 'humo' }}.html
+        # 99 = k6 corrió bien pero se cruzó un umbral del SLA. En un PR eso es
+        # un dato (el resumen lo muestra), no una falla del código; a mano
+        # (workflow_dispatch) sí deja la corrida en rojo.
+        run: |
+          set +e
+          k6 run ${{ inputs.escenario || 'humo' }}.js
+          codigo=$?
+          if [ "$codigo" = "99" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "::warning::Se cruzó un umbral del SLA (ver el resumen de k6)"; exit 0
+          fi
+          exit $codigo
+      - name: Métricas del servidor y log
+        if: always()
+        run: |
+          curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:8001/metrics > "$SALIDA/metrics.txt" || true
+          docker logs api > "$SALIDA/api.log" 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-laboratorio-${{ inputs.escenario || 'humo' }}-${{ github.run_number }}
+          path: resultados/
+          retention-days: 90
+
+  produccion:
+    name: k6 · producción (${{ inputs.escenario }})
+    if: inputs.objetivo == 'produccion'
+    runs-on: ubuntu-24.04
+    # Mismo cerrojo que el despliegue: alguien del equipo aprueba la corrida.
+    environment: production
+    env:
+      SALIDA: ${{ github.workspace }}/resultados
+    steps:
+      - uses: actions/checkout@v5
+      - uses: grafana/setup-k6-action@v1
+      - name: Despertar el servicio (el plan Free duerme tras 15 min)
+        run: |
+          mkdir -p "$SALIDA"
+          for i in $(seq 1 12); do
+            curl -sf --max-time 30 "${{ vars.PROD_BASE_URL || 'https://cuycashutp.onrender.com' }}/health" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: k6 ${{ inputs.escenario }}
+        working-directory: perf/k6
+        env:
+          BASE_URL: ${{ vars.PROD_BASE_URL || 'https://cuycashutp.onrender.com' }}
+          K6_PIN: ${{ secrets.K6_PIN }}
+          VUS: ${{ inputs.vus }}
+          VUS_MAX: ${{ inputs.vus_max }}
+          USUARIOS: ${{ inputs.usuarios }}
+          K6_WEB_DASHBOARD: "true"
+          K6_WEB_DASHBOARD_EXPORT: ${{ github.workspace }}/resultados/${{ inputs.escenario }}.html
+        run: k6 run ${{ inputs.escenario }}.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-produccion-${{ inputs.escenario }}-${{ github.run_number }}
+          path: resultados/
+          retention-days: 90

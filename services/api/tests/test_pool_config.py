@@ -18,3 +18,11 @@ def test_pool_reads_configured_values(monkeypatch):
 def test_pool_rejects_unbounded_config(values):
     with pytest.raises(ValidationError):
         Settings(**values)
+
+
+def test_target_session_attrs_llega_a_asyncpg_para_seguir_al_primario():
+    url, args = _engine_config(
+        "postgresql://u:p@/db?host=pg1:5432&host=pg2:5432&target_session_attrs=primary"
+    )
+    assert url == "postgresql+asyncpg://u:p@/db?host=pg1%3A5432&host=pg2%3A5432"
+    assert args == {"target_session_attrs": "primary"}

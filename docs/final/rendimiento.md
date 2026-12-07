@@ -1,0 +1,109 @@
+# 1 · Evaluación de rendimiento (4 pts)
+
+Expone: **Gian Piero**. Ocho elementos obligatorios; omitir uno baja a 3 pts.
+Los valores **[pendiente]** salen de las corridas en producción (README, paso 3).
+
+## 1. Entorno de pruebas
+
+| Capa | Producción (lo que se evalúa) | Laboratorio (antes/después controlado) |
+|---|---|---|
+| API | Render Web Service, Docker (`services/api/Dockerfile`), plan Free: 0.1 vCPU, 512 MB, Oregón; 1 instancia; uvicorn 1 proceso | La misma imagen en GitHub Actions con `--cpus 0.1 --memory 512m` |
+| Base de datos | Neon, Postgres 18, plan Free (0.5 GB, se suspende tras 5 min); región **[pendiente: Andersson]** | Postgres 18 en el mismo runner |
+| Pool | `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=2` (máx. 4 conexiones), `pool_pre_ping` | Igual |
+| Hash del PIN | argon2id 64 MiB, `PIN_HASH_CONCURRENCY=2` | Igual |
+| Generador de carga | k6 desde GitHub Actions (EE. UU.) o desde una laptop en Lima | k6 en el runner (sin red de por medio) |
+| Datos iniciales | Usuarios sintéticos `00002001…` con S/ 1 000 cada uno, creados por `setup()` de k6; base con los datos reales de la demo | Base vacía + los mismos usuarios sintéticos |
+
+## 2. Métricas evaluadas
+
+| Métrica | Definición | Fuente |
+|---|---|---|
+| Latencia media | Promedio de `http_req_duration` (envío → último byte de la respuesta) | k6 |
+| P95 / P99 | Tiempo bajo el cual quedan el 95 % / 99 % de las peticiones | k6 (`summaryTrendStats`) |
+| Throughput (RPS) | Peticiones completadas por segundo (`http_reqs.rate`) | k6 |
+| VUs concurrentes | Usuarios virtuales activos; cada VU es una persona usando la app | k6 (`vus`, `vus_max`) |
+| Tasa de errores HTTP | `http_req_failed`: respuestas 5xx o sin respuesta ÷ total | k6 |
+| Tiempo de servidor | Duración dentro de la API, sin la red: histograma `cuycash_http_request_duration_seconds` y `duration_ms` del log | `/metrics`, logs de Render |
+
+## 3. Herramientas
+
+- **k6** (`perf/k6/`): `humo.js`, `carga.js`, `estres.js`; reporte HTML del
+  dashboard web de k6 (`K6_WEB_DASHBOARD_EXPORT`) y resumen JSON.
+- **Recolectores durante la prueba:** métricas de Render (CPU, memoria, red),
+  Neon *Monitoring* (conexiones, consultas), Grafana Cloud leyendo `/metrics`
+  de la API, y el log JSON por petición (cada petición de k6 lleva un
+  `X-Request-ID` `k6-…` que aparece en el log).
+- En laboratorio: `docker stats` cada 2 s (`recursos.csv`).
+
+## 4. Resultados y comparación con el SLA
+
+| Operación | Umbral | Origen | Carga (20 VUs) | Estrés (pico) | ¿Cumple? |
+|---|---|---|---|---|---|
+| Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | [pendiente] | [pendiente] | |
+| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | [pendiente] | [pendiente] | |
+| Envío p95 extremo a extremo | < 1 s | Meta del equipo | [pendiente] | [pendiente] | |
+| Ingreso con PIN p95 | < 1.5 s | SLA autenticación | [pendiente] | [pendiente] | |
+| Errores HTTP | < 1 % | Meta del curso | [pendiente] | [pendiente] | |
+
+Referencia de laboratorio local (CPU sin límite, no es Render): carga de 20
+VUs → lecturas p95 15 ms, envío p95 57 ms, ingreso p95 357 ms, 0 % errores,
+23.4 RPS.
+
+## 5. Gráficos y reportes
+
+Capturas a insertar (en `docs/final/evidencias/rendimiento/`):
+
+1. Reporte HTML de k6 de la carga: latencia y VUs en el tiempo.
+2. Reporte HTML de k6 del estrés: dónde sube la latencia y aparecen errores.
+3. Render → *Metrics*: CPU y memoria en el mismo intervalo.
+4. Grafana: peticiones/s y p95 por ruta en el mismo intervalo.
+
+## 6. Pruebas de carga y estrés
+
+| | (a) Carga normal | (b) Estrés |
+|---|---|---|
+| Script | `carga.js` | `estres.js` |
+| Perfil | 0 → 20 VUs en 1 min, 5 min sostenidos, bajada 30 s | Escalones de 2 min: 10 → 25 → 50 → 75 → 100 → 150 VUs |
+| Pausa entre visitas | 1–3 s (persona real) | 0.2 s (presión máxima) |
+| Mezcla | 3 lecturas por visita; 10 % envía S/ 1; 5 % vuelve a ingresar | Igual, con 2 % de envíos (para no medir el tope antienumeración) |
+| Punto de saturación | — | Primer escalón con p95 de lecturas > 1 s o errores > 5 % **[pendiente]** |
+
+## 7. Cuellos de botella
+
+Diagnóstico con datos, de mayor a menor probabilidad. Se confirma o descarta
+con el estrés en producción:
+
+1. **CPU de 0.1 vCPU + argon2 del PIN.** El perfil (`evidencias/perfilamiento/perfil-envio.txt`)
+   muestra que verificar el PIN es el 86 % del tiempo de un envío (~26 ms en un
+   núcleo completo; en 0.1 vCPU, ~10× más). Ingreso y envío compiten por la
+   misma CPU que las lecturas, y `PIN_HASH_CONCURRENCY=2` pone en cola a los
+   demás. Señal esperada: CPU de Render al 100 % y p95 del ingreso creciendo antes que el de lecturas.
+   **Confirmado en laboratorio** (misma imagen con 0.1 vCPU, 1 VU): envío p95
+   2.3 s e ingreso p95 2.3 s, frente a 47 ms y 355 ms con CPU completa; las
+   lecturas, sin argon2, quedan en 92 ms.
+2. **Pool de 4 conexiones.** Con más de 4 peticiones simultáneas tocando la
+   base, las demás esperan (`cuycash_db_pool_checked_out` en `/metrics` pegado en 4).
+3. **Escritura de la sesión en cada petición** (encontrado con la prueba): un
+   UPDATE por lectura, descartado al final. Corregido en `perf/sesion-ligera`
+   (ver mantenimiento §5).
+4. **Red Render (Oregón) ↔ Neon** y arranque en frío del plan Free (no es
+   cuello bajo carga, pero sí en la primera petición).
+
+Hallazgo de diseño: el ingreso nunca baja de ~350 ms porque
+`UNIFORM_RESPONSE_SECONDS` iguala el tiempo de un DNI existente y uno
+inexistente (anti-enumeración). Es intencional.
+
+## 8. Conclusiones y acciones de mejora
+
+**[Redactar con los números]** Plantilla: «En carga normal (20 VUs) el sistema
+cumple/no cumple … El punto de saturación está en … VUs, limitado por … Se
+aplicó … (−91 % de escrituras por lectura). Planificado: …».
+
+Acciones ya identificadas:
+
+| Acción | Estado | Efecto esperado |
+|---|---|---|
+| No escribir la sesión en cada petición | Hecho (`perf/sesion-ligera`) | −1 UPDATE y −1 bloqueo de fila por lectura |
+| Subir a una instancia de pago (≥ 0.5 vCPU) o 2 instancias | Planificado (costo) | argon2 deja de dominar; HA real |
+| Pool de conexiones acorde a la CPU | Planificado | Menos espera bajo carga |
+| Caché de lecturas de saldo | Descartado por ahora | El saldo debe ser exacto; la consulta ya es rápida |

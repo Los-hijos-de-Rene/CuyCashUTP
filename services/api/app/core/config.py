@@ -96,6 +96,15 @@ class Settings(BaseSettings):
     # rendirse. Debe quedar por debajo del timeout de la app (70 s).
     KYC_WAKE_TIMEOUT_SECONDS: float = 60
     KYC_RETRY_DELAY_SECONDS: float = 5
+    # Circuit breaker del proxy (services/circuit_breaker.py): fallos SEGUIDOS
+    # para abrirlo y segundos que se queda abierto antes de probar de nuevo.
+    KYC_CB_FAILURES: int = Field(default=2, ge=1, le=20)
+    KYC_CB_OPEN_SECONDS: float = Field(default=30, gt=0, le=600)
+
+    # ---- Observabilidad ----
+    # Token para leer /metrics (Bearer, o Basic con el token como clave, que es
+    # lo que manda Grafana Cloud). Vacío = /metrics no existe (404).
+    METRICS_TOKEN: str = ""
 
     # ---- Herramientas de desarrollo (SOLO local) ----
     # Rutas /v1/dev/* para reiniciar la base y sembrar usuarios de prueba

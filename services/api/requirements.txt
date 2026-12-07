@@ -26,3 +26,6 @@ argon2-cffi==23.1.0
 
 # Cliente HTTP (proxy del KYC)
 httpx==0.27.2
+
+# Métricas en formato Prometheus para /metrics (core/observabilidad.py).
+prometheus-client==0.26.0

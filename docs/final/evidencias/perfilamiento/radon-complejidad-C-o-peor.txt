@@ -1,0 +1,12 @@
+app/core/config.py
+    M 23:4 Settings.validate_cors_origins - C (11)
+app/api/v1/routers/transfers.py
+    F 180:0 transferir - C (12)
+app/api/v1/routers/qr.py
+    F 336:0 pagar - C (19)
+app/services/loan_schedule.py
+    F 108:0 calcular_cronograma - D (22)
+app/services/ledger.py
+    F 97:0 post - D (28)
+app/services/loan_disbursement.py
+    F 20:0 disburse - C (15)
