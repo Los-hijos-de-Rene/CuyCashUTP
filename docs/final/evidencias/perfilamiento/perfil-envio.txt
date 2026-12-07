@@ -1,0 +1,65 @@
+
+  _     ._   __/__   _ _  _  _ _/_   Recorded: 23:31:18  Samples:  637
+ /_//_/// /_\ / //_// / //_'/ //     Duration: 0.703     CPU time: 1.689
+/   _/                      v5.1.4
+
+Profile at /Users/jairconislla/Projects/cuycash/.claude/worktrees/final-entrega/services/api/scripts/perfilar.py:72
+
+0.7029 MainThread  <thread>:8502518144
+├─ 0.6411 _run_module_as_main  <frozen runpy>:173
+│  └─ 0.6411 _run_code  <frozen runpy>:65
+│     └─ 0.6411 <module>  scripts/perfilar.py:1
+│        └─ 0.6411 run  asyncio/runners.py:160
+│           └─ 0.6411 Runner.run  asyncio/runners.py:86
+│              └─ 0.6411 _UnixSelectorEventLoop.run_until_complete  asyncio/base_events.py:655
+│                 └─ 0.6411 _UnixSelectorEventLoop.run_forever  asyncio/base_events.py:631
+│                    └─ 0.6406 _UnixSelectorEventLoop._run_once  asyncio/base_events.py:1922
+│                       ├─ 0.6300 Handle._run  asyncio/events.py:86
+│                       │  ├─ 0.5843 coro  starlette/middleware/base.py:144
+│                       │  │     [16 frames hidden]  starlette, fastapi
+│                       │  │        0.4904 run_endpoint_function  fastapi/routing.py:351
+│                       │  │        ├─ 0.4470 transferir  app/api/v1/routers/transfers.py:179
+│                       │  │        │  ├─ 0.4000 exigir_pin_de_operacion  app/services/autorizacion.py:27
+│                       │  │        │  │  ├─ 0.3842 averify_pin  app/core/security.py:64
+│                       │  │        │  │  │  └─ 0.3837 run_in_threadpool  starlette/concurrency.py:32
+│                       │  │        │  │  │     └─ 0.3837 run_sync  anyio/to_thread.py:27
+│                       │  │        │  │  │        └─ 0.3837 AsyncIOBackend.run_sync_in_worker_thread  anyio/_backends/_asyncio.py:2722
+│                       │  │        │  │  │           └─ 0.3817 [await]  anyio/_backends/_asyncio.py
+│                       │  │        │  │  ├─ 0.0077 locked_until  app/services/lockout.py:42
+│                       │  │        │  │  │  └─ 0.0072 _get  app/services/lockout.py:15
+│                       │  │        │  │  └─ 0.0076 register_success  app/services/lockout.py:160
+│                       │  │        │  │     └─ 0.0076 _get  app/services/lockout.py:15
+│                       │  │        │  │        └─ 0.0071 AsyncSession.execute  sqlalchemy/ext/asyncio/session.py:424
+│                       │  │        │  │           └─ 0.0071 greenlet_spawn  sqlalchemy/util/_concurrency_py3k.py:167
+│                       │  │        │  ├─ 0.0230 post  app/services/ledger.py:97
+│                       │  │        │  │  └─ 0.0129 AsyncSession.flush  sqlalchemy/ext/asyncio/session.py:779
+│                       │  │        │  │        [6 frames hidden]  sqlalchemy, asyncpg
+│                       │  │        │  └─ 0.0092 AsyncSession.commit  sqlalchemy/ext/asyncio/session.py:992
+│                       │  │        │     └─ 0.0092 greenlet_spawn  sqlalchemy/util/_concurrency_py3k.py:167
+│                       │  │        └─ 0.0430 listar_todos_los_movimientos  app/api/v1/routers/accounts.py:285
+│                       │  │           ├─ 0.0274 _consulta_movimientos  app/api/v1/routers/accounts.py:142
+│                       │  │           │  ├─ 0.0133 select  sqlalchemy/sql/_selectable_constructors.py:497
+│                       │  │           │  │     [26 frames hidden]  sqlalchemy
+│                       │  │           │  └─ 0.0085 InstrumentedAttribute.__eq__  sqlalchemy/sql/operators.py:577
+│                       │  │           │        [3 frames hidden]  sqlalchemy
+│                       │  │           └─ 0.0096 _pagina  app/api/v1/routers/accounts.py:248
+│                       │  │              └─ 0.0096 AsyncSession.execute  sqlalchemy/ext/asyncio/session.py:424
+│                       │  │                    [6 frames hidden]  sqlalchemy, asyncpg
+│                       │  │        0.0296 solve_dependencies  fastapi/dependencies/utils.py:586
+│                       │  │        └─ 0.0236 current_session_row  app/core/deps.py:42
+│                       │  │           └─ 0.0226 resolve  app/services/sessions.py:29
+│                       │  │              └─ 0.0153 AsyncSession.execute  sqlalchemy/ext/asyncio/session.py:424
+│                       │  │                    [2 frames hidden]  sqlalchemy
+│                       │  ├─ 0.0265 main  scripts/perfilar.py:58
+│                       │  │  ├─ 0.0135 AsyncClient.get  httpx/_client.py:1797
+│                       │  │  │     [5 frames hidden]  httpx
+│                       │  │  └─ 0.0120 AsyncClient.post  httpx/_client.py:1884
+│                       │  │        [5 frames hidden]  httpx
+│                       │  └─ 0.0131 [self]  asyncio/events.py
+│                       └─ 0.0101 KqueueSelector.select  selectors.py:558
+│                          └─ 0.0086 kqueue.control  <built-in>
+├─ 0.0342 Session.execute  sqlalchemy/orm/session.py:2313
+│     [12 frames hidden]  sqlalchemy
+└─ 0.0145 Session.flush  sqlalchemy/orm/session.py:4330
+      [4 frames hidden]  sqlalchemy
+

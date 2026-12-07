@@ -4,3 +4,7 @@ pytest-asyncio==0.24.0
 pytest-cov==6.0.0
 # aiosqlite ya viene en requirements.txt: los tests corren sobre SQLite en
 # memoria, sin Postgres levantado y sin esperar a un contenedor.
+# Perfilamiento (criterio de mantenimiento): scripts/perfilar.py y métricas de
+# complejidad/mantenibilidad (`radon cc app -s -a`, `radon mi app -s`).
+pyinstrument==5.1.4
+radon==6.0.1
