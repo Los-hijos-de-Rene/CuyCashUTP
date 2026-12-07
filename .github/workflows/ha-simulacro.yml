@@ -6,6 +6,12 @@
 name: Simulacro de alta disponibilidad
 
 on:
+  # En un PR que toca el laboratorio corre solo, para que el PR pruebe que funciona.
+  pull_request:
+    paths:
+      - "infra/ha/**"
+      - "perf/k6/**"
+      - ".github/workflows/ha-simulacro.yml"
   workflow_dispatch:
     inputs:
       api_cpus:
@@ -25,7 +31,7 @@ jobs:
       - uses: grafana/setup-k6-action@v1
       - name: Simulacro
         env:
-          API_CPUS: ${{ inputs.api_cpus }}
+          API_CPUS: ${{ inputs.api_cpus || '0.5' }}
         run: infra/ha/simulacro.sh
       - name: Resumen
         if: always()

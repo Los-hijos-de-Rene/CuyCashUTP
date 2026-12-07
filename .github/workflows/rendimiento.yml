@@ -15,6 +15,11 @@
 name: Rendimiento (k6)
 
 on:
+  # En un PR que toca k6 corre la prueba de humo en el laboratorio (sin producción).
+  pull_request:
+    paths:
+      - "perf/k6/**"
+      - ".github/workflows/rendimiento.yml"
   workflow_dispatch:
     inputs:
       objetivo:
@@ -41,13 +46,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: rendimiento-${{ inputs.objetivo }}
+  group: rendimiento-${{ inputs.objetivo || 'laboratorio' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   laboratorio:
-    name: k6 · laboratorio (${{ inputs.escenario }})
-    if: inputs.objetivo == 'laboratorio'
+    name: k6 · laboratorio (${{ inputs.escenario || 'humo' }})
+    if: (inputs.objetivo || 'laboratorio') == 'laboratorio'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -88,16 +93,16 @@ jobs:
               docker stats --no-stream --format "$(date -u +%H:%M:%S),{{.CPUPerc}},{{.MemUsage}},{{.NetIO}}" api >> "$SALIDA/recursos.csv"
               sleep 2
             done ) &
-      - name: k6 ${{ inputs.escenario }}
+      - name: k6 ${{ inputs.escenario || 'humo' }}
         working-directory: perf/k6
         env:
           BASE_URL: http://127.0.0.1:8001
-          VUS: ${{ inputs.vus }}
-          VUS_MAX: ${{ inputs.vus_max }}
-          USUARIOS: ${{ inputs.usuarios }}
+          VUS: ${{ inputs.vus || '20' }}
+          VUS_MAX: ${{ inputs.vus_max || '150' }}
+          USUARIOS: ${{ inputs.usuarios || '20' }}
           K6_WEB_DASHBOARD: "true"
-          K6_WEB_DASHBOARD_EXPORT: ${{ github.workspace }}/resultados/${{ inputs.escenario }}.html
-        run: k6 run ${{ inputs.escenario }}.js
+          K6_WEB_DASHBOARD_EXPORT: ${{ github.workspace }}/resultados/${{ inputs.escenario || 'humo' }}.html
+        run: k6 run ${{ inputs.escenario || 'humo' }}.js
       - name: Métricas del servidor y log
         if: always()
         run: |
@@ -106,7 +111,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: k6-laboratorio-${{ inputs.escenario }}-${{ github.run_number }}
+          name: k6-laboratorio-${{ inputs.escenario || 'humo' }}-${{ github.run_number }}
           path: resultados/
           retention-days: 90
 
