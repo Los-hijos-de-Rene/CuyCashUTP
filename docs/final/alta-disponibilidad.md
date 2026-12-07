@@ -21,8 +21,8 @@ de HA (continuidad ante fallo) y de recuperación (restauración tras pérdida).
 |---|---|---|---|
 | RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 [pendiente] · DR-3 [pendiente] |
 | RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | [pendiente] |
-| Conmutación (failover) | Del primer al último error visto por el cliente | HA-1 < 5 s · HA-2 < 15 s | [pendiente: simulacro en CI] |
-| Disponibilidad | Peticiones exitosas ÷ totales durante la prueba | ≥ 99 % | [pendiente] |
+| Conmutación (failover) | Del primer al último error visto por el cliente | HA-1 < 5 s · HA-2 < 15 s | HA-1 **0 s** (ningún error) · HA-2 **6.28 s** |
+| Disponibilidad | Peticiones exitosas ÷ totales durante la prueba | ≥ 99 % | **98.58 %** en 232 s (39 errores de 2 746, todos en la conmutación de la base) |
 
 Justificación de los objetivos: es una banca de demostración con datos
 sintéticos; un día de pérdida es tolerable para el respaldo lógico porque el
@@ -33,6 +33,23 @@ Prototipo manual (2026-12-06, Postgres 18 local, una API, 10 VUs): el primario
 se detuvo y la réplica se promovió 3.2 s después; el cliente vio 21 errores de
 1 457 peticiones (98.56 %) en una ventana de 2.35 s, la API se recuperó sola sin
 reiniciarse y el libro mayor quedó íntegro (`0,0,0`).
+
+Simulacro en Docker (GitHub Actions, PR #146, 2026-12-07; 10 VUs, 3 réplicas
+de 0.5 vCPU):
+
+| Ventana | Peticiones | Errores | Disponibilidad | p95 |
+|---|---:|---:|---:|---:|
+| Antes de los fallos | 352 | 0 | 100.00 % | 145 ms |
+| HA-1: 1 de 3 réplicas caída | 690 | 0 | 100.00 % | 591 ms |
+| HA-2: primario caído y conmutación (15 s) | 204 | 39 | 80.88 % | 657 ms |
+| Después de la conmutación | 1 500 | 0 | 100.00 % | 380 ms |
+
+RPO de HA-2: 99 envíos confirmados al cliente, 99 en la base que sobrevivió
+(**0 perdidos**, gracias a la réplica síncrona). Integridad `0,0,0`. La
+disponibilidad global (98.58 %) queda bajo la meta de 99 % por los 6.28 s de
+conmutación de la base: el vigilante espera 3 s antes de promover y las
+conexiones del pool deben reabrirse. Mejora posible: bajar la espera a 1–2 s
+(con más riesgo de falsos positivos) o un pooler delante de Postgres.
 
 ## 3. Entorno de pruebas
 

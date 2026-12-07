@@ -102,7 +102,17 @@ jobs:
           USUARIOS: ${{ inputs.usuarios || '20' }}
           K6_WEB_DASHBOARD: "true"
           K6_WEB_DASHBOARD_EXPORT: ${{ github.workspace }}/resultados/${{ inputs.escenario || 'humo' }}.html
-        run: k6 run ${{ inputs.escenario || 'humo' }}.js
+        # 99 = k6 corrió bien pero se cruzó un umbral del SLA. En un PR eso es
+        # un dato (el resumen lo muestra), no una falla del código; a mano
+        # (workflow_dispatch) sí deja la corrida en rojo.
+        run: |
+          set +e
+          k6 run ${{ inputs.escenario || 'humo' }}.js
+          codigo=$?
+          if [ "$codigo" = "99" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "::warning::Se cruzó un umbral del SLA (ver el resumen de k6)"; exit 0
+          fi
+          exit $codigo
       - name: Métricas del servidor y log
         if: always()
         run: |

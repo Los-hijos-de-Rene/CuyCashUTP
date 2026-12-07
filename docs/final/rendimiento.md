@@ -78,6 +78,9 @@ con el estrés en producción:
    núcleo completo; en 0.1 vCPU, ~10× más). Ingreso y envío compiten por la
    misma CPU que las lecturas, y `PIN_HASH_CONCURRENCY=2` pone en cola a los
    demás. Señal esperada: CPU de Render al 100 % y p95 del ingreso creciendo antes que el de lecturas.
+   **Confirmado en laboratorio** (misma imagen con 0.1 vCPU, 1 VU): envío p95
+   2.3 s e ingreso p95 2.3 s, frente a 47 ms y 355 ms con CPU completa; las
+   lecturas, sin argon2, quedan en 92 ms.
 2. **Pool de 4 conexiones.** Con más de 4 peticiones simultáneas tocando la
    base, las demás esperan (`cuycash_db_pool_checked_out` en `/metrics` pegado en 4).
 3. **Escritura de la sesión en cada petición** (encontrado con la prueba): un

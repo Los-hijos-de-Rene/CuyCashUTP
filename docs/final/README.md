@@ -45,3 +45,5 @@ las herramientas y el cambio. **No reemplaza** las corridas en Render/Neon.
 | Cambio de sesión, 20 VUs 2 min | UPDATE en `sessions` 5 043 → 0; filas actualizadas 5 506 → 475 (−91 %) |
 | Conmutación de Postgres (prototipo manual) | 21 errores de 1 457 (98.56 %) en 2.35 s; API se recupera sola; libro mayor íntegro |
 | Respaldo → restauración en base vacía | Filas idénticas en las 21 tablas; integridad `0,0,0` |
+| **Humo k6 con 0.1 vCPU y 512 MB (GitHub Actions, límites de Render Free)** | Lecturas p95 92 ms; **envío p95 2.3 s; ingreso p95 2.3 s** (argon2 sin CPU); 0 % errores. Envío e ingreso no cumplen el SLA de 1.5 s en esa CPU |
+| **Simulacro de HA en Docker (GitHub Actions, PR #146)** | HA-1: 0 errores. HA-2: conmutación 6.28 s, 39 errores; RPO 0 (99 de 99 envíos confirmados); integridad `0,0,0`; disponibilidad 98.58 % en 232 s |
