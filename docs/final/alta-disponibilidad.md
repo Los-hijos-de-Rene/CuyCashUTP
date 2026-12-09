@@ -19,8 +19,8 @@ de HA (continuidad ante fallo) y de recuperación (restauración tras pérdida).
 
 | Métrica | Definición | Objetivo | Medido |
 |---|---|---|---|
-| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 [pendiente] · DR-3 [pendiente] |
-| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | [pendiente] |
+| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 **11 s** automatizado (ver nota) · DR-3 [pendiente] |
+| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | DR-1: 151 s en el simulacro (≤ 24 h por política) · HA-2: **0** |
 | Conmutación (failover) | Del primer al último error visto por el cliente | HA-1 < 5 s · HA-2 < 15 s | HA-1 **0 s** (ningún error) · HA-2 **6.28 s** |
 | Disponibilidad | Peticiones exitosas ÷ totales durante la prueba | ≥ 99 % | **98.58 %** en 232 s (39 errores de 2 746, todos en la conmutación de la base) |
 
@@ -95,7 +95,22 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
 
 - **DR-1:** workflow *Respaldo y simulacro de restauración* → resumen con RTO
   medido, antigüedad del respaldo, filas iguales al origen e integridad del
-  libro mayor. **[enlace a la corrida]**
+  libro mayor. [Run 48385988381](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48385988381)
+  (2026-12-09), resultado:
+
+  | Medida | Valor |
+  |---|---|
+  | Respaldo de Neon (`pg_dump` + AES-256) | 15 s · 126 KB · SHA-256 verificado al descifrar |
+  | **RTO** (descifrar + restaurar + verificar + API arriba) | **11 s** |
+  | **RPO** de este simulacro (antigüedad del respaldo) | 151 s; por política, ≤ 24 h (PITR de Neon: minutos) |
+  | Filas restauradas | 1 400 en 21 tablas, **idénticas** al origen |
+  | Revisión del esquema | 0003 = la de `main` |
+  | Integridad del libro mayor | `0,0,0` |
+  | API sobre la base restaurada | `/health/db` ok |
+
+  Los 11 s son la parte automatizable. Un incidente real suma lo humano del
+  runbook (declarar, crear la base en Neon, cambiar `DATABASE_URL`, desplegar):
+  estimado 15–20 min, dentro del objetivo de 30 min.
 - **DR-2:** Neon → *Branches* → crear rama desde un instante anterior →
   apuntar una API de prueba a esa rama → `scripts/integridad.sql` en cero.
   Medir cuánto tardó (RTO) y a qué instante se volvió (RPO). **[capturas]**
