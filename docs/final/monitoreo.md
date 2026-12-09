@@ -9,9 +9,9 @@ la aplicación** en la plataforma Cloud. Sin red, baja a 1.5.
 |---|---|---|---|
 | Memoria (RAM) | Render → `cuycash-auth` → *Metrics* → Memory · Grafana: `process_resident_memory_bytes` | MB usados frente al tope de 512 MB | `grafana-carga-y-estres-antes.png` (panel Memoria); Neon RAM en `neon-monitoring-antes.png` |
 | CPU | Render → *Metrics* → CPU · Grafana: `rate(process_cpu_seconds_total[5m])` | % de la CPU asignada, en reposo y bajo k6 | `grafana-carga-y-estres-antes.png` (panel CPU) y CPU de Neon |
-| Disco | Neon → proyecto → *Monitoring* (almacenamiento, lecturas/escrituras) · `scripts/monitoreo.sql` consultas 1 y 2 | Tamaño de la base frente a 0.5 GB; filas insertadas/actualizadas | `neon-monitoring-antes.png` (Rows) · **[falta: tamaño de la base]** |
+| Disco | Neon → proyecto → *Monitoring* (almacenamiento, lecturas/escrituras) · `scripts/monitoreo.sql` consultas 1 y 2 | Tamaño de la base frente a 0.5 GB; filas insertadas/actualizadas | `neon-monitoring-antes.png` (Rows) · `neon-tamano-base.png` |
 | Red | Render → *Metrics* → *Bandwidth* / HTTP requests · Neon → conexiones | Bytes salientes, peticiones y conexiones activas | `render-red-antes.png` · conexiones en `neon-monitoring-antes.png` |
-| Logs | Render → *Logs* | Una línea JSON por petición con `level`, `timestamp`, `request_id`, `route`, `status`, `duration_ms` | **[falta: `logs.png`]** |
+| Logs | Render → *Logs* | Una línea JSON por petición con `level`, `timestamp`, `request_id`, `route`, `status`, `duration_ms` | `render-logs.png` |
 
 Capturas en `evidencias/monitoreo/`, tomadas el 2026-12-09 durante la carga
 (02:33–02:43 Lima) y el estrés (02:49–03:08) en producción:
@@ -25,6 +25,21 @@ Capturas en `evidencias/monitoreo/`, tomadas el 2026-12-09 durante la carga
 | Disco / filas | Neon *Rows*: pico de ~3.2 K filas **actualizadas**, la escritura de la sesión en cada lectura (lo que corrige #147) |
 | Red | Render *Outbound*: ~9 MB en la hora de las pruebas (28 MB en el mes) |
 | Errores | 5xx en 0 % y circuito del KYC cerrado todo el tiempo |
+
+Después del cambio de sesión (#151, carga del 2026-12-09 14:08–14:20 Lima):
+
+| Recurso | Lectura de la captura |
+|---|---|
+| Disco | `neon-tamano-base.png`: `neondb` ~10.5 MB; todas las bases ~34 MB de los 512 MB del plan (≈ 7 %) |
+| Filas | `neon-rows-despues.png`: las filas **actualizadas** quedan por debajo de las insertadas (pico ~55 frente a ~85). En el antes eran varias veces las insertadas. (Las dos capturas tienen distinta escala de tiempo: comparar la proporción, no la altura) |
+| Logs | `render-logs.png`: una línea JSON por petición, con `request_id` `k6-…` (el mismo que envió k6), `route`, `status` y `duration_ms` |
+| CPU / pool | `grafana-carga-despues.png`: igual que en el antes, CPU al tope (~12 %) y pool 4/4: el límite sigue siendo la CPU |
+
+Hallazgo de los logs: el tiempo **dentro** de la API para una lectura es
+0.4–1 s, pero k6 la ve en ~2.7 s de media. La diferencia es la cola antes de
+que la petición empiece a atenderse (un solo proceso con 0.1 vCPU) más la red
+Oregón ↔ Ohio. El envío y el ingreso sí pasan 2.5–3.4 s dentro de la API: el
+argon2 del PIN.
 
 ## Demo de 30 segundos (en vivo)
 
