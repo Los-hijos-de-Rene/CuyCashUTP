@@ -127,7 +127,7 @@ Acciones ya identificadas:
 
 | Acción | Estado | Efecto esperado |
 |---|---|---|
-| No escribir la sesión en cada petición | Hecho (`perf/sesion-ligera`) | −1 UPDATE y −1 bloqueo de fila por lectura |
+| No escribir la sesión en cada petición | Hecho y desplegado (#151) | Medido en producción: +11 % de throughput y −11 % de latencia media de lecturas con la misma CPU (mantenimiento §7) |
 | Subir a una instancia de pago (≥ 0.5 vCPU) o 2 instancias | Planificado (costo) | argon2 deja de dominar; HA real |
 | Pool de conexiones acorde a la CPU | Planificado | Menos espera bajo carga |
 | Caché de lecturas de saldo | Descartado por ahora | El saldo debe ser exacto; la consulta ya es rápida |

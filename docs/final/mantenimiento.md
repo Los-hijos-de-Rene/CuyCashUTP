@@ -106,8 +106,34 @@ Laboratorio local (`evidencias/mantenimiento/cambio-sesion-local/`):
 | Filas actualizadas en toda la base | 5 506 | 475 | −91 % |
 | Lecturas p95 (CPU y disco locales) | 15 ms | 16 ms | igual |
 
-Producción (README, pasos 3–5): **[pendiente]** p95 de lecturas y tiempo de
-servidor de `GET /v1/accounts` antes y después, desde `/metrics` y k6.
+Producción, misma prueba (k6 `carga`, 20 VUs, 7 min, mismos 20 usuarios) antes
+y después de desplegar el cambio (2026-12-09; antes: commit `386a726`,
+[run 48253000080](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48253000080);
+después: commit `e3bc1c0`,
+[run 48381540945](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48381540945);
+artefactos en `evidencias/rendimiento/produccion-antes/` y `produccion-despues/`):
+
+| Métrica | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| Peticiones atendidas en 7 min | 1 892 | 2 064 | **+9 %** |
+| Throughput (RPS) | 4.1 | 4.6 | **+11 %** |
+| Visitas completas | 579 | 637 | **+10 %** |
+| Lecturas, media | 3 039 ms | 2 702 ms | **−11 %** |
+| Lecturas p95 | 5 350 ms | 5 143 ms | −4 % |
+| Todas, media | 3 112 ms | 2 792 ms | −10 % |
+| Envío p95 | 8 331 ms | 8 697 ms | +4 % (ruido) |
+| Ingreso p95 | 7 125 ms | 9 211 ms | +29 % (ver nota) |
+| Errores HTTP | 0 % | 0 % | igual |
+
+Lectura honesta: con la misma CPU el sistema atiende **un 10 % más de
+trabajo** y las lecturas son un 11 % más rápidas en promedio, porque cada una
+ya no abre una escritura ni toma un bloqueo de fila. El p95 casi no cambia:
+el límite sigue siendo la CPU (argon2 del PIN en 0.1 vCPU), que este cambio no
+toca. El ingreso empeora en p95 porque ahora entran más peticiones a competir
+por esa misma CPU y es la operación que más la usa (pocas muestras: ~1 de cada
+20 visitas). Conclusión: el cambio mejora la eficiencia (ISO 25010,
+*eficiencia de desempeño → utilización de recursos*), pero cumplir el SLA de
+latencia exige más CPU (acción planificada en `rendimiento.md` §8).
 
 ## 8. Estado final y conclusiones
 
