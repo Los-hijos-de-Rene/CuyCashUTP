@@ -1,0 +1,6 @@
+── CuyCash · resumen k6 ──
+Todas las peticiones               media 14 ms · p95 35 ms · p99 353 ms · máx 403 ms
+Lecturas (cuentas, movimientos)    media 8 ms · p95 15 ms · p99 32 ms · máx 92 ms
+Envío de dinero                    media 43 ms · p95 57 ms · p99 89 ms · máx 109 ms
+Ingreso con PIN                    media 355 ms · p95 357 ms · p99 380 ms · máx 403 ms
+Peticiones: 5142 · 23.4 RPS · errores HTTP 0.00 % · VUs máx 20

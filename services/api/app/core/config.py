@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # Token opaco con expiración deslizante: se renueva mientras haya
     # actividad. No hay refresh token (ver ADR-0002).
     SESSION_TTL_SECONDS: int = 60 * 60 * 24 * 30
+    # Cada cuánto, como máximo, se renueva (y se escribe) el vencimiento. Con 30
+    # días de TTL, renovar una vez por hora no cambia nada para el usuario y
+    # ahorra un UPDATE por petición (ver services/sessions.py).
+    SESSION_SLIDE_INTERVAL_SECONDS: int = Field(default=3600, ge=0)
 
     # ---- Hash del PIN ----
     # Máximo de hashes argon2 simultáneos. Ver el cálculo en `core/security.py`.
