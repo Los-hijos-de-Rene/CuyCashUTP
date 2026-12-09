@@ -59,9 +59,19 @@ antifraude, préstamos digitales, billetera/QR, conciliación y cumplimiento.
   - **Dinámico / cobro** (`/v1/qr/emitir`): monto fijo, caduca y admite un solo
     pago (la clave del libro mayor es la huella del QR). Otra clave da 409
     `QR_ALREADY_PAID`; un monto distinto, 400 `QR_AMOUNT_FIXED`.
-  El servidor exige PIN SIEMPRE (403 `QR_AUTH_REQUIRED`). Reintentar un pago
+  El servidor exige PIN SIEMPRE (403 `QR_AUTH_REQUIRED`). **Límite diario**
+  por titular y moneda, sumando estático y dinámico de todas sus cuentas
+  (S/ 5,000 · US$ 1,500, día de Lima; `app/services/limite_diario.py`, tabla
+  `qr_consumo_diario` con bloqueo de fila): 400 `QR_DAILY_LIMIT` con
+  `disponible_centimos`; `/validar` devuelve `disponible_hoy_centimos`.
+  Envíos y recargas NO cuentan. Reintentar un pago
   ya hecho devuelve el original aunque el QR haya vencido o se haya revocado.
-  Requiere `QR_SIGNING_SECRET`; sin ella, 503. La **app** aún no tiene "Mi QR".
+  Requiere `QR_SIGNING_SECRET`; sin ella, 503. En la app, el hub de QR
+  (`presentation/qr/`) tiene "Mi QR" (`MyQrScreen`: mostrar, compartir como
+  imagen y cambiar), cobrar y pagar; al pagar un "Mi QR" el pagador escribe
+  monto y mensaje, y el bloc valida el máximo por operación y lo que queda hoy
+  ANTES de pedir el PIN. El límite diario de la app (`QrLimits`) espeja el del
+  backend. El token nunca se muestra ni se copia: se comparte la imagen.
 
 **Sigue sin existir** (no asumas que hay código de esto): transferencia
 interbancaria y CCI, préstamos, antifraude, conciliación
@@ -83,8 +93,10 @@ desplegado y la app lo simula, así que no hay ticket (ver "KYC facial").
 
 **Concurrencia: probada en CI.** Los tests marcados `postgres` (envíos
 cruzados y misma clave en paralelo en `test_motor_de_asientos.py`, aperturas
-simultáneas de sueldo en `test_concurrencia_multicuenta.py` y desembolso
-concurrente en `test_loan_disbursement.py`) corren contra Postgres 18 real en el job
+simultáneas de sueldo en `test_concurrencia_multicuenta.py`, desembolso
+concurrente en `test_loan_disbursement.py` y, en QR, el mismo cobro pagado a
+la vez, dos "Mi QR" simultáneos y el límite diario con pagos en paralelo en
+`test_qr_*.py`) corren contra Postgres 18 real en el job
 *Backend (PostgreSQL 18)* de `ci.yml` (pasos en `.github/actions/pruebas-backend`),
 que corre TODA la suite contra
 Postgres (en local, sin `TEST_POSTGRES_URL`, la misma suite usa SQLite). Ojo:
