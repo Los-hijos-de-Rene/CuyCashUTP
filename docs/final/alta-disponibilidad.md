@@ -89,7 +89,24 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
 - **HA-3:** captura de Render con `cuycash-kyc` suspendido; en el mismo minuto,
   `/v1/auth/authenticate`, `/v1/transfers` y `/v1/qr/*` responden 200/201 y
   `/v1/kyc/*` responde 503 al instante; log `circuit_breaker` `cerrado → abierto`
-  y `cuycash_circuit_breaker_state{name="kyc"} 2` en Grafana. **[capturas]**
+  y `cuycash_circuit_breaker_state{name="kyc"} 2` en Grafana.
+
+  **Ejecutado en producción el 2026-12-09** con `infra/ha/ha3_kyc_caido.py`
+  (tablas completas en `evidencias/ha/ha3-*.md`):
+
+  | Fase (UTC) | KYC | Registro (`/v1/kyc/*`) | Banco: ingreso · cuentas · envío · movimientos | Circuito |
+  |---|---|---|---|---|
+  | Antes (20:12) | 200 | 200 en 311 ms | 200 · 200 · 201 · 200 | cerrado |
+  | KYC suspendido (20:20) | **503** *Service Suspended* | intentos 1–2: 503 tras **~56 s** de reintentos; intentos 3–5: **503 en ~190 ms** con `retry_after_seconds` 30 | **200 · 200 · 201 · 200**, mismos tiempos que antes (ingreso 2.3–3.4 s, envío 3.6 s) | cerrado → **abierto** (3 rechazos) |
+  | KYC reanudado (20:26) | 200 | 200 en 275 ms (la sonda) | 200 · 200 · 201 · 200 | abierto → **cerrado** solo |
+
+  Conclusión: la caída del servicio externo **no afectó a ningún cliente con
+  cuenta** (0 errores en el banco). Solo el alta de cuentas nuevas quedó
+  degradada, y tras 2 fallos la respuesta pasa de ~56 s a ~0.2 s con un mensaje
+  claro. La recuperación no requirió intervención: la primera petición tras los
+  30 s fue la sonda y cerró el circuito. Pendiente de mejora: los 2 primeros
+  usuarios esperan ~1 min, porque el proxy no distingue «suspendido» de
+  «despertando» (los dos son 503 en Render).
 
 ## 6. Evidencias de recuperación
 
