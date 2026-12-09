@@ -14,6 +14,8 @@ const escalon = __ENV.ESCALON || '2m';
 const nivel = (f) => Math.max(1, Math.round(TOPE * f));
 
 export const options = {
+  // Preparar N usuarios en Render Free tarda ~2.5 s por alta (argon2 en 0.1 vCPU).
+  setupTimeout: '10m',
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     estres: {
