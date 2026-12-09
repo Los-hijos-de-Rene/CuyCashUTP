@@ -37,13 +37,37 @@ Los valores **[pendiente]** salen de las corridas en producción (README, paso 3
 
 ## 4. Resultados y comparación con el SLA
 
-| Operación | Umbral | Origen | Carga (20 VUs) | Estrés (pico) | ¿Cumple? |
+| Operación | Umbral | Origen | Carga (20 VUs) | Estrés (hasta 50 VUs) | ¿Cumple? |
 |---|---|---|---|---|---|
-| Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | [pendiente] | [pendiente] | |
-| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | [pendiente] | [pendiente] | |
-| Envío p95 extremo a extremo | < 1 s | Meta del equipo | [pendiente] | [pendiente] | |
-| Ingreso con PIN p95 | < 1.5 s | SLA autenticación | [pendiente] | [pendiente] | |
-| Errores HTTP | < 1 % | Meta del curso | [pendiente] | [pendiente] | |
+| Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | 5 350 ms | 8 174 ms | No |
+| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | ver Grafana | ver Grafana | |
+| Envío p95 extremo a extremo | < 1 s | Meta del equipo | 8 331 ms | 11 192 ms | No |
+| Ingreso con PIN p95 | < 1.5 s | SLA autenticación | 7 125 ms | 9 969 ms | No |
+| Errores HTTP | < 1 % | Meta del curso | 0.00 % (1 892 peticiones) | 0.00 % (5 715 peticiones) | Sí |
+
+**Carga en producción, ANTES del cambio de sesión** (2026-12-09 07:34–07:42 UTC,
+[run 48253000080](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48253000080),
+commit `386a726`; artefactos en `evidencias/rendimiento/produccion-antes/`): 20 VUs,
+1 892 peticiones, 4.1 RPS, 579 visitas, **0 % de errores** y 1 846 de 1 846
+comprobaciones correctas. Latencia: media 3.1 s, p95 5.8 s, p99 7.2 s. Con 20
+personas a la vez la API **no se cae pero se satura**: 0.1 vCPU no alcanza y
+todas las peticiones hacen cola, incluso las lecturas que no usan argon2
+(p95 5.3 s frente a 92 ms con 1 VU en el laboratorio de igual CPU).
+
+**Estrés en producción, ANTES** (2026-12-09 07:50–08:07 UTC,
+[run 48255228398](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48255228398),
+tope 50 VUs en escalones 3 → 8 → 17 → 25 → 33 → 50): 5 715 peticiones, 5.8 RPS,
+**0 % de errores**, p95 8.2 s, máx. 19 s. Visitas completadas por segundo, por minuto
+(del log de k6):
+
+| VUs | 3 | 8 | 17 | 25 | 33 | 50 |
+|---|---|---|---|---|---|---|
+| Visitas/s | 1.0–1.5 | 2.0 | 2.2 | 2.1 | 2.1 | 2.0 |
+
+El sistema llega a su techo con ~8 usuarios simultáneos y se mantiene plano:
+no rechaza peticiones (no hay 5xx ni *timeouts*), las encola. Es el patrón de
+un servidor limitado por CPU, no por la base (el pool de 4 se llena porque las
+peticiones esperan CPU con la conexión tomada).
 
 Referencia de laboratorio local (CPU sin límite, no es Render): carga de 20
 VUs → lecturas p95 15 ms, envío p95 57 ms, ingreso p95 357 ms, 0 % errores,
@@ -66,7 +90,7 @@ Capturas a insertar (en `docs/final/evidencias/rendimiento/`):
 | Perfil | 0 → 20 VUs en 1 min, 5 min sostenidos, bajada 30 s | Escalones de 2 min: 10 → 25 → 50 → 75 → 100 → 150 VUs |
 | Pausa entre visitas | 1–3 s (persona real) | 0.2 s (presión máxima) |
 | Mezcla | 3 lecturas por visita; 10 % envía S/ 1; 5 % vuelve a ingresar | Igual, con 2 % de envíos (para no medir el tope antienumeración) |
-| Punto de saturación | — | Primer escalón con p95 de lecturas > 1 s o errores > 5 % **[pendiente]** |
+| Punto de saturación | — | **~8 VUs**: desde ahí el throughput no sube (≈ 2 visitas/s, ≈ 6 RPS) y cada usuario extra solo agrega cola. Sin errores hasta 50 VUs |
 
 ## 7. Cuellos de botella
 

@@ -8,7 +8,7 @@ la aplicación** en la plataforma Cloud. Sin red, baja a 1.5.
 | Recurso | Plataforma y ruta | Métrica | Captura |
 |---|---|---|---|
 | Memoria (RAM) | Render → `cuycash-auth` → *Metrics* → Memory · Grafana: `process_resident_memory_bytes` | MB usados frente al tope de 512 MB | `evidencias/monitoreo/memoria.png` |
-| CPU | Render → *Metrics* → CPU · Grafana: `rate(process_cpu_seconds_total[1m])` | % de la CPU asignada, en reposo y bajo k6 | `cpu.png` |
+| CPU | Render → *Metrics* → CPU · Grafana: `rate(process_cpu_seconds_total[5m])` | % de la CPU asignada, en reposo y bajo k6 | `cpu.png` |
 | Disco | Neon → proyecto → *Monitoring* (almacenamiento, lecturas/escrituras) · `scripts/monitoreo.sql` consultas 1 y 2 | Tamaño de la base frente a 0.5 GB; tamaño por tabla | `disco.png` |
 | Red | Render → *Metrics* → *Bandwidth* / HTTP requests · Neon → conexiones | Bytes salientes, peticiones y conexiones activas | `red.png` |
 | Logs | Render → *Logs* | Una línea JSON por petición con `level`, `timestamp`, `request_id`, `route`, `status`, `duration_ms` | `logs.png` |
@@ -34,7 +34,7 @@ la aplicación** en la plataforma Cloud. Sin red, baja a 1.5.
    - Peticiones/s por ruta: `sum by (route) (rate(cuycash_http_requests_total[1m]))`
    - p95 por ruta: `histogram_quantile(0.95, sum by (le, route) (rate(cuycash_http_request_duration_seconds_bucket[5m])))`
    - Errores 5xx: `sum(rate(cuycash_http_requests_total{status=~"5.."}[5m]))`
-   - CPU: `rate(process_cpu_seconds_total[1m])`
+   - CPU: `rate(process_cpu_seconds_total[5m])`
    - Memoria: `process_resident_memory_bytes`
    - Pool de conexiones: `cuycash_db_pool_checked_out` y `cuycash_db_pool_size`
    - Circuit breaker del KYC: `cuycash_circuit_breaker_state{name="kyc"}`
