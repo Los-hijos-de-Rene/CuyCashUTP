@@ -8,7 +8,7 @@ Los valores **[pendiente]** salen de las corridas en producción (README, paso 3
 | Capa | Producción (lo que se evalúa) | Laboratorio (antes/después controlado) |
 |---|---|---|
 | API | Render Web Service, Docker (`services/api/Dockerfile`), plan Free: 0.1 vCPU, 512 MB, Oregón; 1 instancia; uvicorn 1 proceso | La misma imagen en GitHub Actions con `--cpus 0.1 --memory 512m` |
-| Base de datos | Neon, Postgres 18, plan Free (0.5 GB, se suspende tras 5 min); región **[pendiente: Andersson]** | Postgres 18 en el mismo runner |
+| Base de datos | Neon, Postgres 18, plan Free (0.5 GB, se suspende tras 5 min); región **AWS us-east-2 (Ohio)**; la API está en Oregón, así que cada consulta cruza EE. UU. | Postgres 18 en el mismo runner |
 | Pool | `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=2` (máx. 4 conexiones), `pool_pre_ping` | Igual |
 | Hash del PIN | argon2id 64 MiB, `PIN_HASH_CONCURRENCY=2` | Igual |
 | Generador de carga | k6 desde GitHub Actions (EE. UU.) o desde una laptop en Lima | k6 en el runner (sin red de por medio) |
@@ -110,7 +110,7 @@ con el estrés en producción:
 3. **Escritura de la sesión en cada petición** (encontrado con la prueba): un
    UPDATE por lectura, descartado al final. Corregido en `perf/sesion-ligera`
    (ver mantenimiento §5).
-4. **Red Render (Oregón) ↔ Neon** y arranque en frío del plan Free (no es
+4. **Red Render (Oregón) ↔ Neon (Ohio, us-east-2)** y arranque en frío del plan Free (no es
    cuello bajo carga, pero sí en la primera petición).
 
 Hallazgo de diseño: el ingreso nunca baja de ~350 ms porque

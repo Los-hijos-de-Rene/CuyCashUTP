@@ -7,11 +7,24 @@ la aplicación** en la plataforma Cloud. Sin red, baja a 1.5.
 
 | Recurso | Plataforma y ruta | Métrica | Captura |
 |---|---|---|---|
-| Memoria (RAM) | Render → `cuycash-auth` → *Metrics* → Memory · Grafana: `process_resident_memory_bytes` | MB usados frente al tope de 512 MB | `evidencias/monitoreo/memoria.png` |
-| CPU | Render → *Metrics* → CPU · Grafana: `rate(process_cpu_seconds_total[5m])` | % de la CPU asignada, en reposo y bajo k6 | `cpu.png` |
-| Disco | Neon → proyecto → *Monitoring* (almacenamiento, lecturas/escrituras) · `scripts/monitoreo.sql` consultas 1 y 2 | Tamaño de la base frente a 0.5 GB; tamaño por tabla | `disco.png` |
-| Red | Render → *Metrics* → *Bandwidth* / HTTP requests · Neon → conexiones | Bytes salientes, peticiones y conexiones activas | `red.png` |
-| Logs | Render → *Logs* | Una línea JSON por petición con `level`, `timestamp`, `request_id`, `route`, `status`, `duration_ms` | `logs.png` |
+| Memoria (RAM) | Render → `cuycash-auth` → *Metrics* → Memory · Grafana: `process_resident_memory_bytes` | MB usados frente al tope de 512 MB | `grafana-carga-y-estres-antes.png` (panel Memoria); Neon RAM en `neon-monitoring-antes.png` |
+| CPU | Render → *Metrics* → CPU · Grafana: `rate(process_cpu_seconds_total[5m])` | % de la CPU asignada, en reposo y bajo k6 | `grafana-carga-y-estres-antes.png` (panel CPU) y CPU de Neon |
+| Disco | Neon → proyecto → *Monitoring* (almacenamiento, lecturas/escrituras) · `scripts/monitoreo.sql` consultas 1 y 2 | Tamaño de la base frente a 0.5 GB; filas insertadas/actualizadas | `neon-monitoring-antes.png` (Rows) · **[falta: tamaño de la base]** |
+| Red | Render → *Metrics* → *Bandwidth* / HTTP requests · Neon → conexiones | Bytes salientes, peticiones y conexiones activas | `render-red-antes.png` · conexiones en `neon-monitoring-antes.png` |
+| Logs | Render → *Logs* | Una línea JSON por petición con `level`, `timestamp`, `request_id`, `route`, `status`, `duration_ms` | **[falta: `logs.png`]** |
+
+Capturas en `evidencias/monitoreo/`, tomadas el 2026-12-09 durante la carga
+(02:33–02:43 Lima) y el estrés (02:49–03:08) en producción:
+
+| Recurso | Lectura de la captura |
+|---|---|
+| CPU (API) | Sube a ~11 % de un núcleo en las dos pruebas: el tope de 0.1 vCPU. Es el cuello de botella |
+| CPU (Neon) | Muy por debajo de 0.25 vCPU: la base **no** es el límite |
+| Memoria | 100 → ~170 MiB en el pico, lejos de los 512 MB |
+| Conexiones | Pool de la API lleno (4 de 4) mientras dura cada prueba: las peticiones esperan CPU con la conexión tomada |
+| Disco / filas | Neon *Rows*: pico de ~3.2 K filas **actualizadas**, la escritura de la sesión en cada lectura (lo que corrige #147) |
+| Red | Render *Outbound*: ~9 MB en la hora de las pruebas (28 MB en el mes) |
+| Errores | 5xx en 0 % y circuito del KYC cerrado todo el tiempo |
 
 ## Demo de 30 segundos (en vivo)
 
