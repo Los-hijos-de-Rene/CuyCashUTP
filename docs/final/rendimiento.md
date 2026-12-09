@@ -39,11 +39,20 @@ Los valores **[pendiente]** salen de las corridas en producción (README, paso 3
 
 | Operación | Umbral | Origen | Carga (20 VUs) | Estrés (pico) | ¿Cumple? |
 |---|---|---|---|---|---|
-| Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | [pendiente] | [pendiente] | |
-| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | [pendiente] | [pendiente] | |
-| Envío p95 extremo a extremo | < 1 s | Meta del equipo | [pendiente] | [pendiente] | |
-| Ingreso con PIN p95 | < 1.5 s | SLA autenticación | [pendiente] | [pendiente] | |
-| Errores HTTP | < 1 % | Meta del curso | [pendiente] | [pendiente] | |
+| Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | 5 350 ms | [pendiente] | No |
+| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | ver Grafana | [pendiente] | |
+| Envío p95 extremo a extremo | < 1 s | Meta del equipo | 8 331 ms | [pendiente] | No |
+| Ingreso con PIN p95 | < 1.5 s | SLA autenticación | 7 125 ms | [pendiente] | No |
+| Errores HTTP | < 1 % | Meta del curso | 0.00 % (1 892 peticiones) | [pendiente] | Sí |
+
+**Carga en producción, ANTES del cambio de sesión** (2026-12-09 07:34–07:42 UTC,
+[run 48253000080](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48253000080),
+commit `386a726`; artefactos en `evidencias/rendimiento/produccion-antes/`): 20 VUs,
+1 892 peticiones, 4.1 RPS, 579 visitas, **0 % de errores** y 1 846 de 1 846
+comprobaciones correctas. Latencia: media 3.1 s, p95 5.8 s, p99 7.2 s. Con 20
+personas a la vez la API **no se cae pero se satura**: 0.1 vCPU no alcanza y
+todas las peticiones hacen cola, incluso las lecturas que no usan argon2
+(p95 5.3 s frente a 92 ms con 1 VU en el laboratorio de igual CPU).
 
 Referencia de laboratorio local (CPU sin límite, no es Render): carga de 20
 VUs → lecturas p95 15 ms, envío p95 57 ms, ingreso p95 357 ms, 0 % errores,
