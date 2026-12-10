@@ -19,8 +19,8 @@ de HA (continuidad ante fallo) y de recuperación (restauración tras pérdida).
 
 | Métrica | Definición | Objetivo | Medido |
 |---|---|---|---|
-| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 **11 s** automatizado (ver nota) · DR-3 [pendiente] |
-| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | DR-1: 151 s en el simulacro (≤ 24 h por política) · HA-2: **0** |
+| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 **11 s** automatizado (ver nota) · DR-3 **36 s** técnico · 6 min 12 s con la espera de aprobación |
+| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | DR-1: 151 s en el simulacro (≤ 24 h por política) · HA-2: **0** · DR-3: **0** |
 | Conmutación (failover) | Del primer al último error visto por el cliente | HA-1 < 5 s · HA-2 < 15 s | HA-1 **0 s** (ningún error) · HA-2 **6.28 s** |
 | Disponibilidad | Peticiones exitosas ÷ totales durante la prueba | ≥ 99 % | **98.58 %** en 232 s (39 errores de 2 746, todos en la conmutación de la base) |
 
@@ -132,7 +132,30 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
   apuntar una API de prueba a esa rama → `scripts/integridad.sql` en cero.
   Medir cuánto tardó (RTO) y a qué instante se volvió (RPO). **[capturas]**
 - **DR-3:** Actions → *rollback-backend* → commit anterior; `/health` muestra
-  ese commit. Tiempo desde el disparo hasta `/health` = RTO. **[capturas]**
+  ese commit. Tiempo desde el disparo hasta `/health` = RTO.
+
+  **Ejecutado en producción el 2026-12-09**
+  ([run 48398713926](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48398713926)):
+  de `e3bc1c0` (actual) a `0d2b9ac` (anterior, mismo esquema 0003).
+
+  | Momento (UTC) | Hecho |
+  |---|---|
+  | 20:31:46 | Se declara el incidente y se lanza *Rollback backend* |
+  | 20:37:22 | Un integrante aprueba en el environment `production` |
+  | 20:37:58 | `/health` responde con `0d2b9ac` |
+  | 20:38:09 | Prueba de humo contra producción en verde |
+
+  **RTO técnico: 36 s** (aprobación → versión anterior sirviendo); con la
+  verificación, 47 s. **RTO total: 6 min 12 s**, casi todo la espera de la
+  aprobación humana, dentro del objetivo de 10 min. RPO: 0 (el rollback cambia
+  el código, no los datos). Render no corta el servicio durante el cambio: la
+  versión vieja atiende hasta que la nueva pasa `/health`.
+
+  Límite conocido: el rollback solo es seguro entre commits con la **misma
+  revisión de esquema**. La API exige al arrancar que la base esté en su
+  revisión exacta, así que volver a un commit anterior a una migración ya
+  aplicada deja la API sin arrancar (Render conserva la versión que corría).
+  Por eso las migraciones de este proyecto solo agregan.
 
 ### Runbook de recuperación (DR-1, una página)
 
