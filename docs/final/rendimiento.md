@@ -1,7 +1,7 @@
 # 1 · Evaluación de rendimiento (4 pts)
 
 Expone: **Gian Piero**. Ocho elementos obligatorios; omitir uno baja a 3 pts.
-Los valores **[pendiente]** salen de las corridas en producción (README, paso 3).
+Todos los valores salen de corridas en producción (2026-12-09).
 
 ## 1. Entorno de pruebas
 
@@ -119,9 +119,25 @@ inexistente (anti-enumeración). Es intencional.
 
 ## 8. Conclusiones y acciones de mejora
 
-**[Redactar con los números]** Plantilla: «En carga normal (20 VUs) el sistema
-cumple/no cumple … El punto de saturación está en … VUs, limitado por … Se
-aplicó … (−91 % de escrituras por lectura). Planificado: …».
+**Conclusión.** Con 20 usuarios simultáneos el sistema en producción es
+**estable pero lento**: 0 % de errores en 1 892 peticiones (y en 5 715 con el
+estrés hasta 50 VUs), pero ningún umbral de latencia se cumple (lecturas p95
+5.3 s frente a 300 ms; ingreso p95 7.1 s frente a 1.5 s). El punto de saturación
+está en **~8 usuarios** (≈ 6 RPS): desde ahí el throughput queda plano y cada
+usuario extra solo agrega cola, sin rechazos.
+
+El límite es la **CPU de la API** (0.1 vCPU del plan Free), no la base ni la
+red: Grafana muestra la CPU pegada en ~11–12 % de un núcleo (el tope) mientras
+la CPU de Neon queda baja, y los logs muestran lecturas de 0.4–1 s dentro de la
+API frente a 2.7 s vistas por k6 (la diferencia es la cola). El argon2 del PIN
+es el 86 % del tiempo de un envío. Con la misma imagen y CPU sin límite, las
+mismas 20 VUs dan lecturas p95 de 15 ms y envío p95 de 57 ms: **el código
+cumple el SLA; el plan de hosting no**.
+
+Se aplicó una mejora medida (no reescribir la sesión en cada lectura): −91 %
+de filas actualizadas, +11 % de throughput y −11 % de latencia media de
+lecturas en producción. El paso siguiente para cumplir el SLA es dar CPU a la
+API (instancia ≥ 0.5 vCPU, ~US$ 7/mes), no más optimización de código.
 
 Acciones ya identificadas:
 

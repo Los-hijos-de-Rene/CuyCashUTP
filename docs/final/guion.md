@@ -9,15 +9,18 @@ PR cuando le pregunten qué aportó.
 | 0:00–2:30 | Jair C. | Problema, arquitectura en la nube (app → Render → Neon; KYC aparte), aportes por fase: libro mayor con partida doble e idempotencia, KYC facial, QR firmado, CI/CD con aprobación y rollback | Diagrama de `docs/despliegue.md` |
 | 2:30–6:00 | Gian Piero | Rendimiento: entorno, métricas, k6, carga vs. estrés, tabla SLA, cuello de botella (argon2 en 0.1 vCPU), mejoras | Reporte HTML de k6 + Render *Metrics* |
 | 6:00–9:30 | Jeremy | Mantenimiento: monitoreo continuo, radon y perfil, el UPDATE de la sesión, pruebas antes/después, −91 % de escrituras | Grafana + `mantenimiento.md` §7 |
-| 9:30–12:00 | Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1/DR-2/DR-3 | Render, Neon, resumen del simulacro |
+| 9:30–12:00 | Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1 y DR-3 medidos (DR-2 solo como procedimiento) | Render, Neon, resumen del simulacro |
 | 12:00–15:00 | Jair L. | HA: escenarios, RTO/RPO/failover/disponibilidad, HA-1 y HA-2 del laboratorio, conclusiones | Resumen del job de HA |
-| 15:00–18:00 | Jheampierre | **Demo en vivo**: ingreso → envío → pago QR; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
+| 15:00–18:00 | Jheampierre | **Demo en vivo** (APK del run 48428246920): ingreso → envío → «Mi QR» en un teléfono y pago con monto libre desde el otro; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
 | 18:00–19:00 | Jair C. | Observaciones del APF3 (matriz) y cierre | `observaciones-apf3.md` |
 | 19:00–20:00 | — | Margen | |
 
 ## Antes de empezar (T−10 min)
 
-- Despertar Render y el KYC (abrir `/health` de ambos).
+- Despertar Render y el KYC (abrir `/health` de ambos). Grafana ya lo mantiene
+  despierto cada 60 s, pero el KYC no.
+- Los dos teléfonos con el APK nuevo (con «Mi QR»); los APK anteriores reciben
+  `QR_UPDATE_REQUIRED` al pagar un QR estático.
 - Laptop con el laboratorio de HA arriba (`CONSERVAR=1 infra/ha/simulacro.sh`)
   como respaldo de la demo de HA.
 - Video grabado de la demo y capturas, por si falla la red.
@@ -35,3 +38,17 @@ PR cuando le pregunten qué aportó.
 6. ¿Por qué el balanceador puede reintentar un POST de dinero sin cobrar dos
    veces? (la `idempotency_key`)
 7. ¿Por qué el ingreso tarda al menos 350 ms? (respuesta uniforme anti-enumeración)
+
+## Respuestas cortas con los números (2026-12-09, producción)
+
+1. Estable hasta 50 usuarios con 0 % de errores, pero se satura en ~8
+   (≈ 6 RPS). Lo limita la CPU de la API (0.1 vCPU, argon2 del PIN); la base
+   va sobrada. Con CPU sin límite, el mismo código cumple el SLA.
+2. RTO = cuánto tardamos en volver a operar; RPO = cuántos datos podemos
+   perder. DR-1: 11 s automatizado (15–20 min con lo humano), RPO 151 s.
+   DR-3: 36 s técnico, 6 min 12 s con la aprobación, RPO 0. HA-2: RPO 0.
+3. La sesión se reescribía en cada lectura. Lo vimos en Neon (*Rows*
+   actualizadas ≫ insertadas). Arreglo: renovarla como mucho una vez por hora.
+   −91 % de filas actualizadas; en producción +11 % de throughput.
+4. HA-3: con el KYC suspendido, 0 errores para clientes con cuenta; el
+   registro responde 503 en 0.2 s tras 2 fallos y se recupera solo.

@@ -21,9 +21,13 @@ más `process_*` (CPU, memoria residente) y `python_*`.
 
 ## 2. Reportes y capturas
 
-**[Capturas pendientes]** en `docs/final/evidencias/monitoreo/`: tablero de
-Grafana en reposo y durante la carga de k6 (peticiones/s, p95 por ruta,
-errores, CPU, memoria); Render *Metrics* del mismo intervalo.
+Capturas en `docs/final/evidencias/monitoreo/` (detalle y lectura de cada una
+en `monitoreo.md`): tablero de Grafana durante la carga y el estrés, antes
+(`grafana-carga-y-estres-antes.png`) y después del cambio
+(`grafana-carga-despues.png`); Neon *Monitoring* (`neon-monitoring-antes.png`,
+`neon-rows-despues.png`, `neon-tamano-base.png`); red de Render
+(`render-red-antes.png`) y logs JSON (`render-logs.png`). Tablero importable:
+`docs/final/grafana/cuycash-produccion.json`.
 
 ## 3. Perfilamiento de código
 
@@ -87,7 +91,7 @@ confirmarlo en el acto. Con 30 días de vigencia, el usuario no nota diferencia.
 | Suite | Antes del cambio | Después del cambio |
 |---|---|---|
 | `pytest` backend (SQLite) | 581 passed, 8 skipped | 584 passed, 8 skipped (+3 casos nuevos) |
-| `pytest -m postgres` (CI, Postgres 18) | [enlace a la corrida de CI] | [enlace a la corrida de CI] |
+| Suite completa en CI contra Postgres 18 (incluye `-m postgres`) | verde en `386a726` ([run 48242347424](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48242347424)) | verde en `e3bc1c0` ([run 48380047258](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/48380047258)) |
 | k6 `carga.js` 20 VUs, 2 min | 0 % errores | 0 % errores |
 
 Casos nuevos (`tests/test_deslizamiento_de_sesion.py`): una lectura reciente no
@@ -137,10 +141,26 @@ latencia exige más CPU (acción planificada en `rendimiento.md` §8).
 
 ## 8. Estado final y conclusiones
 
-**[Redactar]** Puntos de apoyo: arquitectura por *features* con capas
-`domain/application/infrastructure` (modularidad); cada interfaz con su doble
-en memoria y 584 pruebas que corren sin base real (capacidad de ser probado);
-logs con `request_id` y métricas por ruta (analizabilidad); un cambio
-localizado en una función, con su prueba que reproduce el defecto
-(modificabilidad); umbrales cumplidos: complejidad media A, todos los archivos
-con mantenibilidad A, 0 issues de análisis estático.
+**Conclusión.** El backend cumple las metas de mantenibilidad que el equipo
+fijó, con una excepción conocida:
+
+- **Analizabilidad:** cada petición deja una línea JSON con `request_id`,
+  ruta, estado y duración, y `/metrics` expone latencia por ruta, pool y
+  circuito. Con eso se encontró el defecto de la sesión (un UPDATE por cada
+  lectura) y se ubicó el cuello de botella (CPU, no base) sin adivinar.
+- **Modificabilidad:** el arreglo tocó una función (`sessions.py`), con 3
+  pruebas nuevas, una de las cuales reproducía el defecto antes del cambio.
+- **Capacidad de ser probado:** 584 pruebas del backend sin base real, la
+  misma suite contra Postgres 18 en CI antes y después del cambio, y cada
+  interfaz de la app con su doble en memoria.
+- **Modularidad:** *features* con capas `domain/application/infrastructure`;
+  toda escritura de dinero pasa por `ledger.py`.
+- **Umbrales estáticos:** complejidad media A (2.65), todos los archivos con
+  mantenibilidad A, 0 issues de `ruff` y `flutter analyze`.
+
+La excepción es `ledger.post` (complejidad D, 28), por encima de la meta de
+«0 en D». Es el componente más crítico, está cubierto por las pruebas de
+concurrencia en Postgres y se deja así a propósito: partirlo sin necesidad
+arriesga la atomicidad del libro mayor. El impacto del cambio en producción
+(+11 % de throughput con la misma CPU) muestra que el monitoreo sirve para
+mantener, no solo para mirar.

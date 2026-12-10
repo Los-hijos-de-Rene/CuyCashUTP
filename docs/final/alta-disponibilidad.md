@@ -85,7 +85,7 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
   (`informe-ha.md`) con disponibilidad por ventana, errores por incidente,
   tiempo de conmutación, RPO (envíos 201 frente a filas en la base que
   sobrevivió) e integridad. Artefacto: reporte HTML de k6, logs de nginx, de
-  las réplicas y del vigilante. **[enlace a la corrida]**
+  las réplicas y del vigilante. [Run 47754102469](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/47754102469) (2026-12-07).
 - **HA-3:** captura de Render con `cuycash-kyc` suspendido; en el mismo minuto,
   `/v1/auth/authenticate`, `/v1/transfers` y `/v1/qr/*` responden 200/201 y
   `/v1/kyc/*` responde 503 al instante; log `circuit_breaker` `cerrado → abierto`
@@ -130,7 +130,8 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
   estimado 15–20 min, dentro del objetivo de 30 min.
 - **DR-2:** Neon → *Branches* → crear rama desde un instante anterior →
   apuntar una API de prueba a esa rama → `scripts/integridad.sql` en cero.
-  Medir cuánto tardó (RTO) y a qué instante se volvió (RPO). **[capturas]**
+  Medir cuánto tardó (RTO) y a qué instante se volvió (RPO). **No ejecutado**:
+  queda documentado como procedimiento; el PITR de Neon cubre las últimas 6 h.
 - **DR-3:** Actions → *rollback-backend* → commit anterior; `/health` muestra
   ese commit. Tiempo desde el disparo hasta `/health` = RTO.
 
@@ -171,11 +172,26 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
 
 ## 7. Estado final y conclusiones
 
-**[Redactar con los números]** Plantilla: «La conmutación de la API (HA-1) tomó
-… s con … % de disponibilidad; la de la base (HA-2) … s sin pérdida de envíos
-confirmados. La restauración completa (DR-1) tomó … min frente a un RTO de
-30 min. Producción sigue con una instancia: la HA real exige 2 instancias de
-pago (~US$ 14/mes) y una base con réplica; el laboratorio demuestra que la
-aplicación ya está preparada (sin estado en la base, idempotencia, varios hosts).
-Límites: el vigilante no hace *fencing* y el ingreso con OTP guarda estado en
-el proceso.»
+**Conclusión.** Se probaron 5 de los 6 escenarios; 3 de ellos en producción.
+
+| Escenario | Resultado | Objetivo | ¿Cumple? |
+|---|---|---|---|
+| HA-1 · cae 1 de 3 réplicas (laboratorio) | 0 errores, 0 s de conmutación | < 5 s | Sí |
+| HA-2 · cae el Postgres primario (laboratorio) | 6.28 s de conmutación, **0 envíos perdidos**, integridad `0,0,0` | < 15 s · RPO 0 | Sí |
+| Disponibilidad del simulacro HA-1 + HA-2 | 98.58 % en 232 s | ≥ 99 % | No (por los 6.28 s de HA-2) |
+| HA-3 · cae el KYC (producción) | 0 errores para clientes con cuenta; circuito abierto y cerrado solo | Degradar sin caer | Sí |
+| DR-1 · pérdida de la base (respaldo) | RTO 11 s automatizado (15–20 min estimado con lo humano), filas idénticas, `0,0,0` | ≤ 30 min | Sí |
+| DR-3 · despliegue defectuoso (producción) | RTO 36 s técnico, 6 min 12 s total, RPO 0 | ≤ 10 min | Sí |
+
+La aplicación **ya está preparada para alta disponibilidad**: no guarda
+sesión en el proceso para la banca, cada escritura de dinero es idempotente
+(se puede reintentar en otra réplica), se conecta a varios hosts y sigue al
+primario. Lo que falta es infraestructura, no código: producción corre una
+sola instancia de la API (plan Free) y Neon Free sin réplica en caliente; la HA
+real cuesta 2 instancias de pago (~US$ 14/mes) más una base con réplica.
+
+Límites conocidos: el vigilante del laboratorio no hace *fencing* (riesgo de
+dos primarios si la red se parte); el ingreso con OTP guarda estado en el
+proceso; los dos primeros registros durante una caída del KYC esperan ~1 min;
+el rollback solo es seguro entre commits con la misma revisión de esquema; y
+el DR-2 (PITR) no se ejecutó.
