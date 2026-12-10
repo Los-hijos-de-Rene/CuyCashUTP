@@ -13,6 +13,10 @@ con sus elementos obligatorios, los números medidos y dónde está la evidencia
 | 5. Sustentación (2) | [guion.md](guion.md) | Todos · demo: Jheampierre | — |
 | 6. Observaciones APF3 (4) | [observaciones-apf3.md](observaciones-apf3.md) | Jair C. | GitHub Projects, `gh pr list` |
 
+**Informe técnico (PDF):** [`informe-final.pdf`](informe-final.pdf), armado
+con `python docs/final/generar_informe.py` desde estos mismos documentos (no
+se edita a mano: si cambia un número, se cambia el `.md` y se regenera).
+
 ## Orden de ejecución (importa)
 
 El cambio de mantenimiento se mide **antes y después en producción**. Si se

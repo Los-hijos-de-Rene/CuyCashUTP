@@ -75,12 +75,16 @@ VUs → lecturas p95 15 ms, envío p95 57 ms, ingreso p95 357 ms, 0 % errores,
 
 ## 5. Gráficos y reportes
 
-Capturas a insertar (en `docs/final/evidencias/rendimiento/`):
+Reportes y capturas de las corridas en producción:
 
-1. Reporte HTML de k6 de la carga: latencia y VUs en el tiempo.
-2. Reporte HTML de k6 del estrés: dónde sube la latencia y aparecen errores.
-3. Render → *Metrics*: CPU y memoria en el mismo intervalo.
-4. Grafana: peticiones/s y p95 por ruta en el mismo intervalo.
+1. Reporte HTML de k6 de la carga (latencia y VUs en el tiempo):
+   `evidencias/rendimiento/produccion-antes/carga.html` y
+   `produccion-despues/carga.html`, con su resumen JSON.
+2. Reporte HTML de k6 del estrés: `produccion-antes/estres.html`.
+3. Grafana en el mismo intervalo (peticiones/s, p95 por ruta, CPU, memoria,
+   pool): `evidencias/monitoreo/grafana-carga-y-estres-antes.png` y
+   `grafana-carga-despues.png` (al final de este capítulo y del siguiente).
+4. Render (red) y Neon (CPU, conexiones, filas): capturas del capítulo 3.
 
 ## 6. Pruebas de carga y estrés
 

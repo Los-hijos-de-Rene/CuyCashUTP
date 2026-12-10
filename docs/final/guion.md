@@ -21,8 +21,10 @@ PR cuando le pregunten qué aportó.
   despierto cada 60 s, pero el KYC no.
 - Los dos teléfonos con el APK nuevo (con «Mi QR»); los APK anteriores reciben
   `QR_UPDATE_REQUIRED` al pagar un QR estático.
-- Laptop con el laboratorio de HA arriba (`CONSERVAR=1 infra/ha/simulacro.sh`)
-  como respaldo de la demo de HA.
+- Pestaña abierta con el resumen del *Simulacro de alta disponibilidad*
+  ([run 47754102469](https://github.com/Los-hijos-de-Rene/CuyCashUTP/actions/runs/47754102469)):
+  HA-1 y HA-2 se muestran desde ahí, no en vivo (la laptop de la demo no tiene
+  Docker y la HA en vivo ya la cubre la caída del KYC en producción).
 - Video grabado de la demo y capturas, por si falla la red.
 - Nunca demostrar desde `localhost` la parte de producción.
 
