@@ -12,15 +12,15 @@ de HA (continuidad ante fallo) y de recuperación (restauración tras pérdida).
 | HA-2 | Cae el Postgres primario | Laboratorio HA | `docker compose kill pg-primario`; el vigilante promueve la réplica |
 | HA-3 | Indisponibilidad de una API externa (KYC) | Nube (Render) | Suspender `cuycash-kyc` en Render |
 | DR-1 | Pérdida total de la base | GitHub Actions | Restaurar el respaldo cifrado en un Postgres 18 vacío |
-| DR-2 | Datos dañados (borrado accidental) | Neon | Restaurar a un instante anterior (PITR) en una rama |
+| DR-2 | Datos dañados (`UPDATE` masivo sin `WHERE`) | Neon | *Instant restore* (PITR) de la rama a un instante anterior |
 | DR-3 | Despliegue defectuoso | Render | `rollback-backend.yml` al commit sano |
 
 ## 2. Métricas de recuperación
 
 | Métrica | Definición | Objetivo | Medido |
 |---|---|---|---|
-| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-3 ≤ 10 min | DR-1 **11 s** automatizado (ver nota) · DR-3 **36 s** técnico · 6 min 12 s con la espera de aprobación |
-| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | DR-1: 151 s en el simulacro (≤ 24 h por política) · HA-2: **0** · DR-3: **0** |
+| RTO | Tiempo máximo para volver a operar | DR-1 ≤ 30 min · DR-2 ≤ 30 min · DR-3 ≤ 10 min | DR-1 **11 s** automatizado (ver nota) · DR-2 **7 min 11 s** · DR-3 **36 s** técnico · 6 min 12 s con la espera de aprobación |
+| RPO | Datos máximos que se pueden perder (en tiempo) | Respaldo diario: ≤ 24 h · PITR: minutos · HA-2: 0 | DR-1: 151 s en el simulacro (≤ 24 h por política) · DR-2: **0 filas perdidas** (punto elegido al segundo) · HA-2: **0** · DR-3: **0** |
 | Conmutación (failover) | Del primer al último error visto por el cliente | HA-1 < 5 s · HA-2 < 15 s | HA-1 **0 s** (ningún error) · HA-2 **6.28 s** |
 | Disponibilidad | Peticiones exitosas ÷ totales durante la prueba | ≥ 99 % | **98.58 %** en 232 s (39 errores de 2 746, todos en la conmutación de la base) |
 
@@ -128,10 +128,31 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
   Los 11 s son la parte automatizable. Un incidente real suma lo humano del
   runbook (declarar, crear la base en Neon, cambiar `DATABASE_URL`, desplegar):
   estimado 15–20 min, dentro del objetivo de 30 min.
-- **DR-2:** Neon → *Branches* → crear rama desde un instante anterior →
-  apuntar una API de prueba a esa rama → `scripts/integridad.sql` en cero.
-  Medir cuánto tardó (RTO) y a qué instante se volvió (RPO). **No ejecutado**:
-  queda documentado como procedimiento; el PITR de Neon cubre las últimas 6 h.
+- **DR-2:** datos dañados por un error humano, recuperados con el *Instant
+  restore* (PITR) de Neon. **Ejecutado el 2026-12-10** sobre `dr2-simulacro`,
+  una rama copiada de `production` en ese momento: producción no se tocó.
+
+  | Momento (UTC) | Hecho |
+  |---|---|
+  | 07:40:32 | Foto del antes: 23 cuentas (23 con saldo), 388 asientos, 171 envíos |
+  | entre 07:41 y 07:43 | Accidente: `UPDATE accounts SET saldo_contable = 0;` (sin `WHERE`) |
+  | 07:43:42 | `integridad.sql` lo detecta: **23 de 23 cuentas** con saldo distinto del libro mayor. Empieza el RTO |
+  | — | Neon → *Backup & Restore* → vista previa a las 07:40:00 (23 cuentas con saldo) → *Restore*. Neon guarda el estado dañado en `dr2-simulacro_old_…` |
+  | 07:50:53 | Integridad `0` transacciones descuadradas, `0` cuentas con saldo distinto; 23 · 23 · 388 · 171, **igual que el antes** |
+
+  **RTO: 7 min 11 s** (objetivo ≤ 30 min); la restauración en sí tarda
+  segundos, el resto fue ubicar la opción y elegir el instante. **RPO: 0
+  filas perdidas**: entre el punto elegido (07:40:00) y el accidente no hubo
+  otras escrituras en la rama. En producción el RPO es lo escrito entre el
+  instante elegido y el accidente; como Neon deja elegirlo al segundo y
+  previsualizar los datos, se pierden segundos, no el día de un respaldo.
+  Alcance: la historia del plan Free es de 6 h; un daño notado más tarde se
+  recupera con el respaldo diario (DR-1). La restauración es en el mismo
+  lugar: la cadena de conexión no cambia y la API no se redespliega.
+
+  Capturas en `evidencias/ha/`: `dr2-1-antes.png`, `dr2-2-dano-detectado.png`,
+  `dr2-3-vista-previa-0740.png`, `dr2-4-integridad-restaurada.png`.
+
 - **DR-3:** Actions → *rollback-backend* → commit anterior; `/health` muestra
   ese commit. Tiempo desde el disparo hasta `/health` = RTO.
 
@@ -172,7 +193,8 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
 
 ## 7. Estado final y conclusiones
 
-**Conclusión.** Se probaron 5 de los 6 escenarios; 3 de ellos en producción.
+**Conclusión.** Se probaron los 6 escenarios; 4 de ellos en la nube real (3 en
+producción y el DR-2 en una copia de su base).
 
 | Escenario | Resultado | Objetivo | ¿Cumple? |
 |---|---|---|---|
@@ -181,6 +203,7 @@ Respaldos: artefactos cifrados de GitHub Actions (30 días) + PITR de Neon (6 h)
 | Disponibilidad del simulacro HA-1 + HA-2 | 98.58 % en 232 s | ≥ 99 % | No (por los 6.28 s de HA-2) |
 | HA-3 · cae el KYC (producción) | 0 errores para clientes con cuenta; circuito abierto y cerrado solo | Degradar sin caer | Sí |
 | DR-1 · pérdida de la base (respaldo) | RTO 11 s automatizado (15–20 min estimado con lo humano), filas idénticas, `0,0,0` | ≤ 30 min | Sí |
+| DR-2 · datos dañados (copia de producción en Neon) | RTO 7 min 11 s, 0 filas perdidas, integridad `0,0` tras restaurar | ≤ 30 min | Sí |
 | DR-3 · despliegue defectuoso (producción) | RTO 36 s técnico, 6 min 12 s total, RPO 0 | ≤ 10 min | Sí |
 
 La aplicación **ya está preparada para alta disponibilidad**: no guarda
@@ -194,4 +217,4 @@ Límites conocidos: el vigilante del laboratorio no hace *fencing* (riesgo de
 dos primarios si la red se parte); el ingreso con OTP guarda estado en el
 proceso; los dos primeros registros durante una caída del KYC esperan ~1 min;
 el rollback solo es seguro entre commits con la misma revisión de esquema; y
-el DR-2 (PITR) no se ejecutó.
+el PITR de Neon Free solo alcanza 6 h hacia atrás.
