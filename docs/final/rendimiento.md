@@ -40,7 +40,7 @@ Todos los valores salen de corridas en producción (2026-12-09).
 | Operación | Umbral | Origen | Carga (20 VUs) | Estrés (hasta 50 VUs) | ¿Cumple? |
 |---|---|---|---|---|---|
 | Lecturas p95 | < 300 ms | Meta del curso (sesión 27) | 5 350 ms | 8 174 ms | No |
-| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | ver Grafana | ver Grafana | |
+| Envío, tiempo de servidor | < 200 ms | SLA motor transaccional | 2.5–3.4 s (`duration_ms` del log de Render) | no se midió aparte | No (argon2 del PIN en 0.1 vCPU) |
 | Envío p95 extremo a extremo | < 1 s | Meta del equipo | 8 331 ms | 11 192 ms | No |
 | Ingreso con PIN p95 | < 1.5 s | SLA autenticación | 7 125 ms | 9 969 ms | No |
 | Errores HTTP | < 1 % | Meta del curso | 0.00 % (1 892 peticiones) | 0.00 % (5 715 peticiones) | Sí |
@@ -91,7 +91,7 @@ Reportes y capturas de las corridas en producción:
 | | (a) Carga normal | (b) Estrés |
 |---|---|---|
 | Script | `carga.js` | `estres.js` |
-| Perfil | 0 → 20 VUs en 1 min, 5 min sostenidos, bajada 30 s | Escalones de 2 min: 10 → 25 → 50 → 75 → 100 → 150 VUs |
+| Perfil | 0 → 20 VUs en 1 min, 5 min sostenidos, bajada 30 s | Escalones de 2 min. En producción, con `VUS_MAX=50`: 3 → 8 → 17 → 25 → 33 → 50 VUs (la misma proporción del perfil de laboratorio 10 → 25 → 50 → 75 → 100 → 150) |
 | Pausa entre visitas | 1–3 s (persona real) | 0.2 s (presión máxima) |
 | Mezcla | 3 lecturas por visita; 10 % envía S/ 1; 5 % vuelve a ingresar | Igual, con 2 % de envíos (para no medir el tope antienumeración) |
 | Punto de saturación | — | **~8 VUs**: desde ahí el throughput no sube (≈ 2 visitas/s, ≈ 6 RPS) y cada usuario extra solo agrega cola. Sin errores hasta 50 VUs |
