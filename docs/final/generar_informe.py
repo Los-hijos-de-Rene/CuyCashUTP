@@ -43,6 +43,7 @@ CAPITULOS = [
         "ha/dr2-4-integridad-restaurada.png",
     ]),
     ("observaciones-apf3.md", []),
+    ("usabilidad.md", []),
     ("guion.md", []),
 ]
 
@@ -93,7 +94,7 @@ def main() -> None:
 <h1 class="portada">CuyCash · Banca Online Integral<br>Informe técnico del proyecto final</h1>
 <p>Integrador II · UTP · 2026</p>
 <table class="datos">
-<tr><td>Equipo</td><td>Jair C. (SM) · Gian Piero · Jeremy · Andersson · Jair L. · Jheampierre</td></tr>
+<tr><td>Equipo</td><td>Jair Pool Conislla Bocangel (SM) · Gian Piero Gonzales Flores · Jeremy Piero Rojas Egusquiza · Andersson Espinoza Medina · Jair Abdel Linares Carbajal · Jheampierre</td></tr>
 <tr><td>Producción</td><td>https://cuycashutp.onrender.com (Render + Neon)</td></tr>
 <tr><td>Repositorio</td><td>{REPO}</td></tr>
 <tr><td>Commit de main</td><td><code>{commit}</code></td></tr>

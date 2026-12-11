@@ -1,19 +1,20 @@
-# 5 · Guion de la sustentación (20 min)
+# 5 · Guion de la sustentación (~40 min)
+
+Diapositivas: [CuyCash · Presentación final](https://claude.ai/artifact/61d8qX7yx7XQHDWrzEwngH) (el expositor de cada lámina va al pie y lo que dice, en las notas del orador). Sin reparto de minutos: la sesión dura ~40 min con preguntas.
 
 Pilares: 1) aportes · 2) orden y síntesis · 3) dominio de los artefactos ·
 4) sistema funcionando con alta disponibilidad. Cada integrante muestra **su**
 PR cuando le pregunten qué aportó.
 
-| Min | Quién | Qué | Pantalla |
-|---|---|---|---|
-| 0:00–2:30 | Jair C. | Problema, arquitectura en la nube (app → Render → Neon; KYC aparte), aportes por fase: libro mayor con partida doble e idempotencia, KYC facial, QR firmado, CI/CD con aprobación y rollback | Diagrama de `docs/despliegue.md` |
-| 2:30–6:00 | Gian Piero | Rendimiento: entorno, métricas, k6, carga vs. estrés, tabla SLA, cuello de botella (argon2 en 0.1 vCPU), mejoras | Reporte HTML de k6 + Render *Metrics* |
-| 6:00–9:30 | Jeremy | Mantenimiento: monitoreo continuo, radon y perfil, el UPDATE de la sesión, pruebas antes/después, −91 % de escrituras | Grafana + `mantenimiento.md` §7 |
-| 9:30–12:00 | Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1, DR-2 y DR-3 medidos | Render, Neon, resumen del simulacro |
-| 12:00–15:00 | Jair L. | HA: escenarios, RTO/RPO/failover/disponibilidad, HA-1 y HA-2 del laboratorio, conclusiones | Resumen del job de HA |
-| 15:00–18:00 | Jheampierre | **Demo en vivo** (APK del run 48428246920): ingreso → envío → «Mi QR» en un teléfono y pago con monto libre desde el otro; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
-| 18:00–19:00 | Jair C. | Observaciones del APF3 (matriz) y cierre | `observaciones-apf3.md` |
-| 19:00–20:00 | — | Margen | |
+| Quién | Qué | Pantalla |
+|---|---|---|
+| Jair C. | Problema, arquitectura en la nube (app → Render → Neon; KYC aparte), aportes por fase: libro mayor con partida doble e idempotencia, KYC facial, QR firmado, CI/CD con aprobación y rollback | Diagrama de `docs/despliegue.md` |
+| Gian Piero | Rendimiento: entorno, métricas, k6, carga vs. estrés, tabla SLA, cuello de botella (argon2 en 0.1 vCPU), mejoras | Reporte HTML de k6 + Render *Metrics* |
+| Jeremy | Mantenimiento: monitoreo continuo, radon y perfil, el UPDATE de la sesión, pruebas antes/después, −91 % de escrituras | Grafana + `mantenimiento.md` §7 |
+| Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1, DR-2 y DR-3 medidos | Render, Neon, resumen del simulacro |
+| Jair L. | HA: escenarios, RTO/RPO/failover/disponibilidad, HA-1 y HA-2 del laboratorio, conclusiones | Resumen del job de HA |
+| Jheampierre | **Demo en vivo** (APK del run 48428246920): ingreso → envío → «Mi QR» en un teléfono y pago con monto libre desde el otro; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
+| Jair C. | Observaciones del APF3 (matriz) y cierre | `observaciones-apf3.md` |
 
 ## Antes de empezar (T−10 min)
 
