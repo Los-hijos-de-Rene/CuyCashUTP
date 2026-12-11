@@ -1,0 +1,233 @@
+{
+  "utc": "2026-12-11T14:51:27+00:00",
+  "destino": "https://cuycashutp.onrender.com",
+  "version": "ed2b6eccbd6149518f0ee589827dc1fdb53e7280",
+  "casos_ok": 26,
+  "casos_evaluados": 26,
+  "cumplimiento_pct": 100.0,
+  "pasos_dentro_del_umbral": 0,
+  "pasos_con_umbral": 9,
+  "casos": [
+    {
+      "id": "I1",
+      "tipo": "Integración",
+      "caso": "Render sirve la API desplegada (/health)",
+      "resultado": "OK",
+      "detalle": "commit ed2b6eccbd6149518f0ee589827dc1fdb53e7280",
+      "segundos": 0.078
+    },
+    {
+      "id": "I2",
+      "tipo": "Integración",
+      "caso": "La API alcanza la base Neon (/health/db)",
+      "resultado": "OK",
+      "detalle": "HTTP 200",
+      "segundos": 1.623
+    },
+    {
+      "id": "I3",
+      "tipo": "Integración",
+      "caso": "Render fuerza HTTPS (HTTP → 301)",
+      "resultado": "OK",
+      "detalle": "HTTP 301"
+    },
+    {
+      "id": "I4",
+      "tipo": "Integración",
+      "caso": "Cabeceras de seguridad en el borde (HSTS, nosniff)",
+      "resultado": "OK",
+      "detalle": ""
+    },
+    {
+      "id": "I0",
+      "tipo": "Integración",
+      "caso": "Alta sin verificación KYC aprobada: rechazada (403 KYC_REQUIRED)",
+      "resultado": "OK",
+      "detalle": "«Verifica tu identidad antes de crear la cuenta.»",
+      "segundos": 0.574
+    },
+    {
+      "id": "F1a",
+      "tipo": "Funcional",
+      "caso": "Ingreso con PIN del usuario sintético 1",
+      "resultado": "OK",
+      "detalle": "HTTP 200",
+      "segundos": 2.477,
+      "umbral_s": 1.5,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F1b",
+      "tipo": "Funcional",
+      "caso": "Ingreso con PIN del usuario sintético 2",
+      "resultado": "OK",
+      "detalle": "HTTP 200",
+      "segundos": 2.375,
+      "umbral_s": 1.5,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F2",
+      "tipo": "Funcional",
+      "caso": "Cada titular ve su cuenta en soles",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.59,
+      "umbral_s": 0.3,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F3",
+      "tipo": "Funcional",
+      "caso": "Perfil: DNI y alias del titular",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.35,
+      "umbral_s": 0.3,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F4",
+      "tipo": "Funcional",
+      "caso": "Recarga de S/ 10.00 suma al saldo",
+      "resultado": "OK",
+      "detalle": "100100 → 101100 céntimos",
+      "segundos": 1.501
+    },
+    {
+      "id": "F5",
+      "tipo": "Funcional",
+      "caso": "Buscar destinatario por DNI: nombre enmascarado y su cuenta",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.474,
+      "umbral_s": 0.3,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F6",
+      "tipo": "Funcional",
+      "caso": "Envío de S/ 1.00 con PIN: débito y crédito exactos",
+      "resultado": "OK",
+      "detalle": "A 101100 → 101000 · B 99700 → 99800",
+      "segundos": 2.715,
+      "umbral_s": 1.0,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F7",
+      "tipo": "Funcional",
+      "caso": "Reintento con la misma clave: mismo envío, sin cobrar dos veces",
+      "resultado": "OK",
+      "detalle": "HTTP 200",
+      "segundos": 2.337
+    },
+    {
+      "id": "F8",
+      "tipo": "Funcional",
+      "caso": "Envío mayor al saldo: rechazado y saldos intactos",
+      "resultado": "OK",
+      "detalle": "HTTP 400 INSUFFICIENT_FUNDS",
+      "segundos": 2.274
+    },
+    {
+      "id": "U1",
+      "tipo": "Usabilidad",
+      "caso": "El rechazo por saldo explica qué pasó, en español",
+      "resultado": "OK",
+      "detalle": "«No te alcanza el saldo disponible.»"
+    },
+    {
+      "id": "F9",
+      "tipo": "Funcional",
+      "caso": "Emitir un cobro QR de S/ 2.00",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.547
+    },
+    {
+      "id": "F10",
+      "tipo": "Funcional",
+      "caso": "El pagador ve monto y destinatario antes de confirmar",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.791
+    },
+    {
+      "id": "F11",
+      "tipo": "Funcional",
+      "caso": "Pagar el cobro QR con PIN descuenta S/ 2.00",
+      "resultado": "OK",
+      "detalle": "HTTP 201",
+      "segundos": 2.995,
+      "umbral_s": 1.0,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F12",
+      "tipo": "Funcional",
+      "caso": "Un cobro QR no se puede pagar dos veces",
+      "resultado": "OK",
+      "detalle": "HTTP 409 QR_ALREADY_PAID",
+      "segundos": 2.38
+    },
+    {
+      "id": "U2",
+      "tipo": "Usabilidad",
+      "caso": "El segundo pago rechazado lo explica a la persona",
+      "resultado": "OK",
+      "detalle": "«Este QR ya fue pagado.»"
+    },
+    {
+      "id": "F13",
+      "tipo": "Funcional",
+      "caso": "Obtener «Mi QR» de la cuenta",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.674
+    },
+    {
+      "id": "F14",
+      "tipo": "Funcional",
+      "caso": "Pagar «Mi QR» con monto libre (S/ 1.50)",
+      "resultado": "OK",
+      "detalle": "HTTP 201",
+      "segundos": 3.302,
+      "umbral_s": 1.0,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "F15",
+      "tipo": "Funcional",
+      "caso": "Los movimientos recientes del titular incluyen el envío",
+      "resultado": "OK",
+      "detalle": "",
+      "segundos": 0.452,
+      "umbral_s": 0.3,
+      "dentro_del_umbral": false
+    },
+    {
+      "id": "I5",
+      "tipo": "Integración",
+      "caso": "Precalentar el servicio externo de KYC",
+      "resultado": "OK",
+      "detalle": "HTTP 202",
+      "segundos": 0.053
+    },
+    {
+      "id": "I6",
+      "tipo": "Integración",
+      "caso": "Desafío de liveness desde el KYC externo, vía el proxy",
+      "resultado": "OK",
+      "detalle": "HTTP 200",
+      "segundos": 26.202
+    },
+    {
+      "id": "I7",
+      "tipo": "Integración",
+      "caso": "Libro mayor íntegro en Neon tras las pruebas (0,0,0)",
+      "resultado": "OK",
+      "detalle": "0,0,0"
+    }
+  ]
+}
