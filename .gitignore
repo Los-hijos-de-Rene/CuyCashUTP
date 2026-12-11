@@ -25,3 +25,4 @@ htmlcov/
 
 # PDF de entrega generado (scripts/apf3/build_pdf.sh)
 build/
+docs/final/informe-final.html
