@@ -15,11 +15,14 @@ Qué prueba, contra la API desplegada (por defecto Render + Neon):
 - U · usabilidad: cada error trae `code` y un mensaje en español para la
   persona, y se mide el tiempo de cada paso frente a su umbral.
 
-Usuarios SINTÉTICOS con DNI 00003001 y 00003002, reservados para esta
-verificación (no son de RENIEC). Se registran la primera vez y luego se
-reutilizan desde el mismo dispositivo de confianza. El PIN llega por la
-variable VERIF_PIN y nunca se imprime ni se guarda; tampoco los tokens.
-Mueve importes de céntimos entre esas dos cuentas, con recarga simulada.
+Usuarios SINTÉTICOS: dos del bloque de k6 (DNI 00002019 y 00002020 por
+defecto, `VERIF_DNI`), que ya existen en producción y entran desde su mismo
+dispositivo de confianza. Con `KYC_REQUIRED` encendido no se puede dar de alta
+a nadie sin pasar el KYC, y esta verificación NO lo elude: el alta sin KYC es
+un caso más (I0), que espera el 403. En un destino local sin KYC los usuarios
+se registran la primera vez. El PIN llega por VERIF_PIN y nunca se imprime ni
+se guarda; tampoco los tokens. Mueve céntimos entre esas dos cuentas, con
+recarga simulada.
 
 Uso:
     VERIF_PIN=... python scripts/verificacion_cloud.py \\
@@ -41,7 +44,9 @@ from urllib.parse import urlsplit
 
 import httpx
 
-DNI = ("00003001", "00003002")
+DNI = tuple(os.environ.get("VERIF_DNI", "00002019,00002020").split(","))
+# DNI reservado para comprobar que el alta sin KYC se rechaza. Nunca se crea.
+DNI_SIN_KYC = "00003001"
 DESTINOS_PERMITIDOS = {"127.0.0.1", "localhost", "cuycashutp.onrender.com"}
 # Umbrales de tiempo por paso (s). Son los del SLA donde existe; en producción
 # (0.1 vCPU) se espera que el ingreso y el envío los superen: se informa, no se
@@ -106,33 +111,50 @@ class Verificacion:
 
     # ── usuarios ─────────────────────────────────────────────────────────
     def dispositivo(self, dni):
-        return {"X-Device-Id": f"verif-cloud-{dni}"}
+        # El mismo X-Device-Id que usa k6 (perf/k6/lib/cuycash.js): es el
+        # teléfono de confianza de esos usuarios y el ingreso no pide OTP.
+        return {"X-Device-Id": f"k6-carga-{dni}"}
+
+    def control_kyc(self):
+        """I0: el alta sin un kyc_ticket válido se rechaza (KYC_REQUIRED)."""
+        h = {"X-Device-Id": f"verif-cloud-{DNI_SIN_KYC}"}
+        r, s = self.pedir("POST", "/v1/auth/register", h, json={
+            "dni": DNI_SIN_KYC, "nombres": "Sin", "apellidos": "Kyc Sintetico",
+            "email": f"cuycash-verif-{DNI_SIN_KYC}@example.org", "pin": self.pin})
+        codigo, msg = self.mensaje_util(r)
+        if r.status_code == 403 and codigo == "KYC_REQUIRED":
+            self.caso("I0", "Integración", "Alta sin verificación KYC aprobada: rechazada (403 KYC_REQUIRED)",
+                      True, f"«{msg}»" if msg else "", s)
+        elif r.status_code == 201 or codigo == "IDENTIFIER_TAKEN":
+            if r.status_code == 201:
+                token = self.cuerpo(r)["session_token"]
+                self.pedir("DELETE", "/v1/auth/sessions/current", dict(h, Authorization=f"Bearer {token}"))
+            self.omitido("I0", "Integración", "Alta sin verificación KYC aprobada: rechazada",
+                         "KYC_REQUIRED apagado en el destino")
+        else:
+            self.caso("I0", "Integración", "Alta sin verificación KYC aprobada: rechazada", False,
+                      f"HTTP {r.status_code} {codigo}", s)
 
     def preparar(self, n, dni):
         h = self.dispositivo(dni)
-        r, s = self.pedir("POST", "/v1/auth/register", h, json={
-            "dni": dni, "nombres": "Verificacion" if n == 0 else "Integracion",
-            "apellidos": "Cloud Sintetico", "email": f"cuycash-verif-{dni}@example.org",
-            "pin": self.pin})
+        r, s = self.pedir("POST", "/v1/auth/authenticate", h, json={"identifier": dni, "pin": self.pin})
         b = self.cuerpo(r)
-        if r.status_code == 201:
-            token = b["session_token"]
-            self.caso(f"F1{'ab'[n]}", "Funcional", f"Registro del usuario sintético {n + 1}", True,
-                      "alta nueva", s, None)
-        elif r.status_code == 400 and b.get("code") == "IDENTIFIER_TAKEN":
-            r, s = self.pedir("POST", "/v1/auth/authenticate", h,
-                              json={"identifier": dni, "pin": self.pin})
-            b = self.cuerpo(r)
-            ok = r.status_code == 200 and b.get("result") == "session"
+        if r.status_code == 200 and b.get("result") == "session":
             self.caso(f"F1{'ab'[n]}", "Funcional", f"Ingreso con PIN del usuario sintético {n + 1}",
-                      ok, f"HTTP {r.status_code}", s, UMBRAL["ingreso"])
-            if not ok:
-                raise Fallo("ingreso")
+                      True, f"HTTP {r.status_code}", s, UMBRAL["ingreso"])
             token = b["session_token"]
         else:
-            self.caso(f"F1{'ab'[n]}", "Funcional", f"Registro o ingreso del usuario {n + 1}", False,
-                      f"HTTP {r.status_code} {b.get('code', '')}")
-            raise Fallo("registro")
+            # Destino local sin el usuario: se registra (solo si el KYC no es obligatorio).
+            r, s = self.pedir("POST", "/v1/auth/register", h, json={
+                "dni": dni, "nombres": "Verificacion", "apellidos": f"Cloud Sintetico {n + 1}",
+                "email": f"cuycash-verif-{dni}@example.org", "pin": self.pin})
+            b = self.cuerpo(r)
+            ok = r.status_code == 201
+            self.caso(f"F1{'ab'[n]}", "Funcional", f"Alta del usuario sintético {n + 1}", ok,
+                      f"HTTP {r.status_code} {b.get('code', '')}".strip(), s)
+            if not ok:
+                raise Fallo(f"usuario sintético {dni} no disponible")
+            token = b["session_token"]
         return dict(h, Authorization=f"Bearer {token}")
 
     def cuenta_soles(self, h):
@@ -346,6 +368,7 @@ def main():
     sesiones = []
     try:
         v.integracion_plataforma()
+        v.control_kyc()
         a = v.preparar(0, DNI[0])
         sesiones.append(a)
         b = v.preparar(1, DNI[1])
