@@ -10,7 +10,7 @@ con sus elementos obligatorios, los números medidos y dónde está la evidencia
 | 2. Monitoreo y mantenimiento (4) | [mantenimiento.md](mantenimiento.md) | Jeremy | `app/core/observabilidad.py`, `scripts/perfilar.py`, radon, rama `perf/sesion-ligera` |
 | 3. Validación del monitoreo (2) | [monitoreo.md](monitoreo.md) | Andersson | Render *Metrics/Logs*, Neon *Monitoring*, Grafana Cloud |
 | 4. Alta disponibilidad y DRP (4) | [alta-disponibilidad.md](alta-disponibilidad.md) | Jair L. (HA) · Andersson (DR) | `infra/ha/`, workflows *Simulacro de alta disponibilidad* y *Respaldo y simulacro de restauración*, circuit breaker del KYC |
-| 5. Sustentación (2) | [guion.md](guion.md) | Todos · demo: Jheampierre | — |
+| 5. Sustentación (2) | [guion.md](guion.md) | Todos · demo: Jair L. (con Andersson) | — |
 | 6. Observaciones APF3 (4) | [observaciones-apf3.md](observaciones-apf3.md) | Jair C. | GitHub Projects, `gh pr list` |
 
 **Anexo:** [usabilidad.md](usabilidad.md), evaluación heurística de la HU #104 (Jair L., PR #163).
