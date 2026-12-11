@@ -43,6 +43,7 @@ CAPITULOS = [
         "ha/dr2-4-integridad-restaurada.png",
     ]),
     ("observaciones-apf3.md", []),
+    ("usabilidad.md", []),
     ("guion.md", []),
 ]
 
