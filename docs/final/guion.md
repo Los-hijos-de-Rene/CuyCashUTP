@@ -13,7 +13,7 @@ PR cuando le pregunten qué aportó.
 | Jeremy | Mantenimiento: monitoreo continuo, radon y perfil, el UPDATE de la sesión, pruebas antes/después, −91 % de escrituras | Grafana + `mantenimiento.md` §7 |
 | Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1, DR-2 y DR-3 medidos | Render, Neon, resumen del simulacro |
 | Jair L. | HA: escenarios, RTO/RPO/failover/disponibilidad, HA-1 y HA-2 del laboratorio, conclusiones | Resumen del job de HA |
-| Jair L. (Andersson suspende el KYC) | **Demo en vivo** (APK del run 48428246920): ingreso → envío → «Mi QR» en un teléfono y pago con monto libre desde el otro; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
+| Jheampierre | **Demo en vivo** (APK del run 48428246920): ingreso → envío → «Mi QR» en un teléfono y pago con monto libre desde el otro; Andersson suspende el KYC; otro envío funciona; el registro informa que la verificación no está disponible sin romperse | Teléfono espejado + Render |
 | Jair C. | Observaciones del APF3 (matriz) y cierre | `observaciones-apf3.md` |
 
 ## Antes de empezar (T−10 min)
