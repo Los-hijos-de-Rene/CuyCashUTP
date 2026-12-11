@@ -42,7 +42,7 @@ CAPITULOS = [
         "ha/dr2-3-vista-previa-0740.png",
         "ha/dr2-4-integridad-restaurada.png",
     ]),
-    ("observaciones-apf3.md", []),
+    ("observaciones-apf3.md", ["apf3/rubrica-apf3-puntajes-parciales.png"]),
     ("usabilidad.md", []),
     ("guion.md", []),
 ]

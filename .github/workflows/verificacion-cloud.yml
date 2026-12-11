@@ -1,0 +1,62 @@
+# Verificación funcional y de integración en la nube (producción).
+#
+# Corre services/api/scripts/verificacion_cloud.py contra la API desplegada en
+# Render + Neon: flujos funcionales con dos usuarios sintéticos (DNI 00003001 y
+# 00003002), integración con Render, Neon y el KYC externo, mensajes de error
+# para la persona y tiempos por paso. Al final verifica en Neon que el libro
+# mayor cuadre (integridad.sql, solo lectura).
+#
+# Escribe en producción (céntimos entre las dos cuentas sintéticas), así que
+# pide la aprobación del environment `production`, igual que un despliegue.
+name: Verificación en la nube
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: verificacion-cloud
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Funcionales e integración contra producción
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        run: pip install httpx
+      - name: Despertar Render (plan Free)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -sf --max-time 30 "${{ vars.PROD_BASE_URL || 'https://cuycashutp.onrender.com' }}/health" && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Verificación
+        env:
+          VERIF_PIN: ${{ secrets.K6_PIN }}
+          VERIF_DATABASE_URL: ${{ secrets.NEON_BACKUP_URL }}
+        run: |
+          mkdir -p resultados
+          python services/api/scripts/verificacion_cloud.py \
+            --base-url "${{ vars.PROD_BASE_URL || 'https://cuycashutp.onrender.com' }}" \
+            --allow-writes \
+            --salida resultados/verificacion-cloud.json \
+            --resumen resultados/verificacion-cloud.md
+      - name: Resumen
+        if: always()
+        run: cat resultados/verificacion-cloud.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verificacion-cloud-${{ github.run_number }}
+          path: resultados/
+          retention-days: 30
