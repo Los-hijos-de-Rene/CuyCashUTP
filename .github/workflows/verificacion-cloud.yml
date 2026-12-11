@@ -1,8 +1,9 @@
 # Verificación funcional y de integración en la nube (producción).
 #
 # Corre services/api/scripts/verificacion_cloud.py contra la API desplegada en
-# Render + Neon: flujos funcionales con dos usuarios sintéticos (DNI 00003001 y
-# 00003002), integración con Render, Neon y el KYC externo, mensajes de error
+# Render + Neon: flujos funcionales con dos usuarios sintéticos de k6 que ya
+# existen (DNI 00002019 y 00002020), el rechazo del alta sin KYC, integración
+# con Render, Neon y el KYC externo, mensajes de error
 # para la persona y tiempos por paso. Al final verifica en Neon que el libro
 # mayor cuadre (integridad.sql, solo lectura).
 #
