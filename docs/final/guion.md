@@ -8,7 +8,7 @@ PR cuando le pregunten qué aportó.
 
 | Quién | Qué | Pantalla |
 |---|---|---|
-| Jair C. | Problema, arquitectura en la nube (app → Render → Neon; KYC aparte), aportes por fase: libro mayor con partida doble e idempotencia, KYC facial, QR firmado, CI/CD con aprobación y rollback | Diagrama de `docs/despliegue.md` |
+| Jair C. | Problema; arquitectura en tres láminas: despliegue en la nube (app → Cloudflare → API en Render → Neon; KYC detrás del proxy con circuit breaker; Grafana; GitHub Actions y respaldo), capas del código (app y API) y el flujo de un envío de punta a punta; aportes por fase: libro mayor con partida doble e idempotencia, KYC facial, QR firmado, CI/CD con aprobación y rollback | Láminas «Qué corre dónde», «Capas» y «Un envío de dinero» |
 | Gian Piero | Rendimiento: entorno, métricas, k6, carga vs. estrés, tabla SLA, cuello de botella (argon2 en 0.1 vCPU), mejoras | Reporte HTML de k6 + Render *Metrics* |
 | Jeremy | Mantenimiento: monitoreo continuo, radon y perfil, el UPDATE de la sesión, pruebas antes/después, −91 % de escrituras | Grafana + `mantenimiento.md` §7 |
 | Andersson | Monitoreo en vivo (CPU, memoria, disco, red, logs con `request_id`) y DR-1, DR-2 y DR-3 medidos | Render, Neon, resumen del simulacro |

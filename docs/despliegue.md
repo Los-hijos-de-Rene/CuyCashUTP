@@ -18,15 +18,27 @@ y el plan de pruebas (3.1) en [`plan-de-pruebas.md`](plan-de-pruebas.md).
 ## 1. Arquitectura cloud
 
 ```
-┌──────────────┐  HTTPS   ┌────────────┐  HTTPS  ┌───────────────────────┐  TLS  ┌──────────────┐
-│ App Flutter  │ ───────▶ │ Cloudflare │ ──────▶ │ Render · Web Service  │ ────▶ │ Neon         │
-│ flavor       │          │ (borde)    │         │ Docker python:3.10    │       │ PostgreSQL   │
-│ production   │          └────────────┘         │ FastAPI + uvicorn     │       │ gestionado   │
-└──────────────┘                                 │ cuycashutp.onrender…  │       │ (plan Free)  │
-                                                 └───────────────────────┘       └──────────────┘
-                                                   secretos: DATABASE_URL,
-                                                   KYC_*, TELEGRAM_*
+                                      ┌──────────────────────┐  ┌────────────────────┐
+                                      │ KYC facial           │  │ Grafana Cloud      │
+                                      │ Render (cuycash-kyc) │  │ paneles y alertas  │
+                                      └─────────────▲────────┘  └───▲────────────────┘
+                                   proxy + breaker  │               │ lee /metrics · 60 s
+┌──────────────┐        ┌────────────┐        ┌─────┴───────────────┴──┐        ┌─────────────────┐
+│ App Flutter  │        │ Cloudflare │        │ API FastAPI            │        │ Neon            │
+│ Android      │─HTTPS─▶│ borde TLS  │─HTTPS─▶│ Render · Docker 3.12   │──TLS─▶ │ Postgres 18     │
+│ production   │        │            │        │ 0.1 vCPU · 512 MB      │        │ Free · PITR 6 h │
+└──────────────┘        └────────────┘        └───────────┬────────────┘        └────────┬────────┘
+                                                          ▲                              │ diario
+                                                          │ despliegue + rollback        ▼
+┌──────────────┐      ┌────────────────────┐              │                     ┌────────┴────────┐
+│ GitHub       │─push▶│ GitHub Actions     │──────────────┘                     │ Respaldo        │
+│ monorepo     │      │ CI · CD aprobado   │                                    │ pg_dump cifrado │
+└──────────────┘      └────────────────────┘                                    └─────────────────┘
+
 ```
+
+Versión con íconos, capas del código y el flujo de un envío: láminas 3 a 5 de
+la [presentación final](https://claude.ai/artifact/61d8qX7yx7XQHDWrzEwngH).
 
 | Pieza | Servicio | Plan | Configuración versionada |
 |---|---|---|---|
