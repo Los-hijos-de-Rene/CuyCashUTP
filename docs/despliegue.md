@@ -17,6 +17,10 @@ y el plan de pruebas (3.1) en [`plan-de-pruebas.md`](plan-de-pruebas.md).
 
 ## 1. Arquitectura cloud
 
+![Arquitectura en la nube de CuyCash](arquitectura/arquitectura-nube.png)
+
+(HTML autocontenido en [`arquitectura/arquitectura-nube.html`](arquitectura/arquitectura-nube.html), hecho con el skill *stack-diagram*; versión oscura en `arquitectura-nube-oscuro.png`.) La misma vista en texto:
+
 ```
                                       ┌──────────────────────┐  ┌────────────────────┐
                                       │ KYC facial           │  │ Grafana Cloud      │
